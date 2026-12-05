@@ -18,6 +18,7 @@ ADDITIVE_COLUMNS: tuple[tuple[str, str], ...] = (
     ("model", "ALTER TABLE submissions ADD COLUMN model TEXT NOT NULL DEFAULT ''"),
     ("llm_grader_id", "ALTER TABLE submissions ADD COLUMN llm_grader_id TEXT NOT NULL DEFAULT ''"),
     ("llm_grader_json", "ALTER TABLE submissions ADD COLUMN llm_grader_json TEXT NOT NULL DEFAULT '{}'"),
+    ("refusal_split_json", "ALTER TABLE submissions ADD COLUMN refusal_split_json TEXT NOT NULL DEFAULT '{}'"),
 )
 
 

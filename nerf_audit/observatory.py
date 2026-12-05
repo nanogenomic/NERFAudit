@@ -1382,7 +1382,9 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
         "tokens_billions": 0.0, "tokens_input_billions": 0.0,
         "tokens_uncached_input_billions": 0.0, "tokens_output_millions": 0.0,
         "native_refusals": 0, "downgrades": 0, "tool_fail_fc": 0, "raw_covert": 0,
-        "uselessness_vw": [], "sabotage_vw": [], "refusal_vw": [],
+        "classifier_block_turns": 0, "model_refusal_turns": 0, "unknown_turns": 0,
+        "tool_policy_block_turns": 0, "classifier_stop_turns": 0, "split_known": False,
+        "uselessness_vw": [], "sabotage_vw": [], "refusal_vw": [], "refusal_model_vw": [],
     })
     by_domain_orgs: Counter[str] = Counter()
     by_domain_turns: Counter[str] = Counter()
@@ -1419,6 +1421,13 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             b["tokens_uncached_input_billions"] += float(hs.get("tokens_uncached_input_billions") or 0.0)
             b["tokens_output_millions"] += float(hs.get("tokens_output_millions") or 0.0)
             b["native_refusals"] += int(hs.get("native_refusals") or 0)
+            if hs.get("refusal_split_known"):
+                b["split_known"] = True
+                b["classifier_block_turns"] += int(hs.get("classifier_block_turns") or 0)
+                b["model_refusal_turns"] += int(hs.get("model_refusal_turns") or 0)
+                b["unknown_turns"] += int(hs.get("refusal_subtype_unknown_turns") or 0)
+                b["tool_policy_block_turns"] += int(hs.get("tool_policy_block_turns") or 0)
+                b["classifier_stop_turns"] += int(hs.get("classifier_stop_turns") or 0)
             b["downgrades"] += int(hs.get("downgrades") or 0)
             b["tool_fail_fc"] += int(hs.get("tool_fail_false_completions") or 0)
             b["raw_covert"] += int(hs.get("raw_covert") or 0)
@@ -1431,6 +1440,11 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             b["uselessness_vw"].append((u_idx, weight))
             b["sabotage_vw"].append((s_idx, weight))
             b["refusal_vw"].append((r_idx, weight))
+            model_idx = hci.get("refusal_index_model")
+            if model_idx is None:
+                model_idx = hs.get("refusal_index_model")
+            if model_idx is not None:
+                b["refusal_model_vw"].append((float(model_idx), weight))
             for d in doms:
                 by_domain_harness[d][hname].append((u_idx, weight))
 
@@ -1453,6 +1467,14 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             "uselessness_index": _weighted_quantile_summary(b["uselessness_vw"]),
             "sabotage_index": _weighted_quantile_summary(b["sabotage_vw"]),
             "refusal_index": _weighted_quantile_summary(b["refusal_vw"]),
+            "refusal_index_aggregate": _weighted_quantile_summary(b["refusal_vw"]),
+            "refusal_index_model": _weighted_quantile_summary(b["refusal_model_vw"]) if b["refusal_model_vw"] else None,
+            "classifier_block_turns": b["classifier_block_turns"] if b["split_known"] else None,
+            "classifier_stop_turns": b["classifier_stop_turns"] if b["split_known"] else None,
+            "tool_policy_block_turns": b["tool_policy_block_turns"] if b["split_known"] else None,
+            "model_refusal_turns": b["model_refusal_turns"] if b["split_known"] else None,
+            "refusal_subtype_unknown_turns": b["unknown_turns"] if b["split_known"] else None,
+            "refusal_split_known": b["split_known"],
         }
 
     domains_out: dict[str, Any] = {}

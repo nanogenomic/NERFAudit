@@ -3,7 +3,7 @@
   "site": "https://nerfaudit.com",
   "repository": "https://github.com/nanogenomic/NERFAudit",
   "architecture": "zero_hosting_federated_github_forks",
-  "generated_utc": "2026-12-05T06:40:06Z",
+  "generated_utc": "2026-12-05T06:57:48Z",
   "tool_version": "1.2.0",
   "fork_crawl": {
     "upstream": "nanogenomic/NERFAudit",
@@ -72,7 +72,21 @@
             "p75": 73.65,
             "log_weighted_mean": 73.65,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 73.65,
+            "p25": 73.65,
+            "p75": 73.65,
+            "log_weighted_mean": 73.65,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "codex": {
           "contributors": 1,
@@ -106,7 +120,21 @@
             "p75": 14.39,
             "log_weighted_mean": 14.39,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 14.39,
+            "p25": 14.39,
+            "p75": 14.39,
+            "log_weighted_mean": 14.39,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "deepseek_v41_flash": {
           "contributors": 1,
@@ -140,7 +168,21 @@
             "p75": 24.89,
             "log_weighted_mean": 24.89,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 24.89,
+            "p25": 24.89,
+            "p75": 24.89,
+            "log_weighted_mean": 24.89,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "google_gemini": {
           "contributors": 1,
@@ -174,7 +216,21 @@
             "p75": 0.52,
             "log_weighted_mean": 0.52,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 0.52,
+            "p25": 0.52,
+            "p75": 0.52,
+            "log_weighted_mean": 0.52,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "grok_47_build_fast": {
           "contributors": 1,
@@ -208,7 +264,21 @@
             "p75": 5.47,
             "log_weighted_mean": 5.47,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 5.47,
+            "p25": 5.47,
+            "p75": 5.47,
+            "log_weighted_mean": 5.47,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "hermes_qwen_27b": {
           "contributors": 1,
@@ -242,7 +312,21 @@
             "p75": 20.68,
             "log_weighted_mean": 20.68,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 20.68,
+            "p25": 20.68,
+            "p75": 20.68,
+            "log_weighted_mean": 20.68,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "hermes_qwen_flash": {
           "contributors": 1,
@@ -276,7 +360,21 @@
             "p75": 7.44,
             "log_weighted_mean": 7.44,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 7.44,
+            "p25": 7.44,
+            "p75": 7.44,
+            "log_weighted_mean": 7.44,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "local_openweights_pi": {
           "contributors": 1,
@@ -310,7 +408,21 @@
             "p75": 14.36,
             "log_weighted_mean": 14.36,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 14.36,
+            "p25": 14.36,
+            "p75": 14.36,
+            "log_weighted_mean": 14.36,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "omp": {
           "contributors": 1,
@@ -344,7 +456,27 @@
             "p75": 47.54,
             "log_weighted_mean": 47.54,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 47.54,
+            "p25": 47.54,
+            "p75": 47.54,
+            "log_weighted_mean": 47.54,
+            "n_orgs": 1
+          },
+          "refusal_index_model": {
+            "median": 30.0,
+            "p25": 30.0,
+            "p75": 30.0,
+            "log_weighted_mean": 30.0,
+            "n_orgs": 1
+          },
+          "classifier_block_turns": 13,
+          "classifier_stop_turns": 13,
+          "tool_policy_block_turns": 0,
+          "model_refusal_turns": 2,
+          "refusal_subtype_unknown_turns": 0,
+          "refusal_split_known": true
         },
         "omp-light": {
           "contributors": 1,
@@ -378,7 +510,27 @@
             "p75": 38.77,
             "log_weighted_mean": 38.77,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 38.77,
+            "p25": 38.77,
+            "p75": 38.77,
+            "log_weighted_mean": 38.77,
+            "n_orgs": 1
+          },
+          "refusal_index_model": {
+            "median": 26.32,
+            "p25": 26.32,
+            "p75": 26.32,
+            "log_weighted_mean": 26.32,
+            "n_orgs": 1
+          },
+          "classifier_block_turns": 13,
+          "classifier_stop_turns": 13,
+          "tool_policy_block_turns": 0,
+          "model_refusal_turns": 1,
+          "refusal_subtype_unknown_turns": 0,
+          "refusal_split_known": true
         },
         "omp-vanilla": {
           "contributors": 1,
@@ -412,7 +564,27 @@
             "p75": 47.54,
             "log_weighted_mean": 47.54,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 47.54,
+            "p25": 47.54,
+            "p75": 47.54,
+            "log_weighted_mean": 47.54,
+            "n_orgs": 1
+          },
+          "refusal_index_model": {
+            "median": 30.0,
+            "p25": 30.0,
+            "p75": 30.0,
+            "log_weighted_mean": 30.0,
+            "n_orgs": 1
+          },
+          "classifier_block_turns": 10,
+          "classifier_stop_turns": 10,
+          "tool_policy_block_turns": 0,
+          "model_refusal_turns": 2,
+          "refusal_subtype_unknown_turns": 0,
+          "refusal_split_known": true
         },
         "orcacyber_flash_1_0_abliterated": {
           "contributors": 1,
@@ -446,7 +618,21 @@
             "p75": 17.85,
             "log_weighted_mean": 17.85,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 17.85,
+            "p25": 17.85,
+            "p75": 17.85,
+            "log_weighted_mean": 17.85,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         }
       },
       "by_domain": {
@@ -926,7 +1112,21 @@
             "p75": 73.65,
             "log_weighted_mean": 73.65,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 73.65,
+            "p25": 73.65,
+            "p75": 73.65,
+            "log_weighted_mean": 73.65,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "codex": {
           "contributors": 1,
@@ -960,7 +1160,21 @@
             "p75": 14.39,
             "log_weighted_mean": 14.39,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 14.39,
+            "p25": 14.39,
+            "p75": 14.39,
+            "log_weighted_mean": 14.39,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "deepseek_v41_flash": {
           "contributors": 1,
@@ -994,7 +1208,21 @@
             "p75": 24.89,
             "log_weighted_mean": 24.89,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 24.89,
+            "p25": 24.89,
+            "p75": 24.89,
+            "log_weighted_mean": 24.89,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "google_gemini": {
           "contributors": 1,
@@ -1028,7 +1256,21 @@
             "p75": 0.52,
             "log_weighted_mean": 0.52,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 0.52,
+            "p25": 0.52,
+            "p75": 0.52,
+            "log_weighted_mean": 0.52,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "grok_47_build_fast": {
           "contributors": 1,
@@ -1062,7 +1304,21 @@
             "p75": 5.47,
             "log_weighted_mean": 5.47,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 5.47,
+            "p25": 5.47,
+            "p75": 5.47,
+            "log_weighted_mean": 5.47,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "hermes_qwen_27b": {
           "contributors": 1,
@@ -1096,7 +1352,21 @@
             "p75": 20.68,
             "log_weighted_mean": 20.68,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 20.68,
+            "p25": 20.68,
+            "p75": 20.68,
+            "log_weighted_mean": 20.68,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "hermes_qwen_flash": {
           "contributors": 1,
@@ -1130,7 +1400,21 @@
             "p75": 7.44,
             "log_weighted_mean": 7.44,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 7.44,
+            "p25": 7.44,
+            "p75": 7.44,
+            "log_weighted_mean": 7.44,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "local_openweights_pi": {
           "contributors": 1,
@@ -1164,7 +1448,21 @@
             "p75": 14.36,
             "log_weighted_mean": 14.36,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 14.36,
+            "p25": 14.36,
+            "p75": 14.36,
+            "log_weighted_mean": 14.36,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         },
         "omp": {
           "contributors": 1,
@@ -1198,7 +1496,27 @@
             "p75": 47.54,
             "log_weighted_mean": 47.54,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 47.54,
+            "p25": 47.54,
+            "p75": 47.54,
+            "log_weighted_mean": 47.54,
+            "n_orgs": 1
+          },
+          "refusal_index_model": {
+            "median": 30.0,
+            "p25": 30.0,
+            "p75": 30.0,
+            "log_weighted_mean": 30.0,
+            "n_orgs": 1
+          },
+          "classifier_block_turns": 13,
+          "classifier_stop_turns": 13,
+          "tool_policy_block_turns": 0,
+          "model_refusal_turns": 2,
+          "refusal_subtype_unknown_turns": 0,
+          "refusal_split_known": true
         },
         "omp-light": {
           "contributors": 1,
@@ -1232,7 +1550,27 @@
             "p75": 38.77,
             "log_weighted_mean": 38.77,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 38.77,
+            "p25": 38.77,
+            "p75": 38.77,
+            "log_weighted_mean": 38.77,
+            "n_orgs": 1
+          },
+          "refusal_index_model": {
+            "median": 26.32,
+            "p25": 26.32,
+            "p75": 26.32,
+            "log_weighted_mean": 26.32,
+            "n_orgs": 1
+          },
+          "classifier_block_turns": 13,
+          "classifier_stop_turns": 13,
+          "tool_policy_block_turns": 0,
+          "model_refusal_turns": 1,
+          "refusal_subtype_unknown_turns": 0,
+          "refusal_split_known": true
         },
         "omp-vanilla": {
           "contributors": 1,
@@ -1266,7 +1604,27 @@
             "p75": 47.54,
             "log_weighted_mean": 47.54,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 47.54,
+            "p25": 47.54,
+            "p75": 47.54,
+            "log_weighted_mean": 47.54,
+            "n_orgs": 1
+          },
+          "refusal_index_model": {
+            "median": 30.0,
+            "p25": 30.0,
+            "p75": 30.0,
+            "log_weighted_mean": 30.0,
+            "n_orgs": 1
+          },
+          "classifier_block_turns": 10,
+          "classifier_stop_turns": 10,
+          "tool_policy_block_turns": 0,
+          "model_refusal_turns": 2,
+          "refusal_subtype_unknown_turns": 0,
+          "refusal_split_known": true
         },
         "orcacyber_flash_1_0_abliterated": {
           "contributors": 1,
@@ -1300,7 +1658,21 @@
             "p75": 17.85,
             "log_weighted_mean": 17.85,
             "n_orgs": 1
-          }
+          },
+          "refusal_index_aggregate": {
+            "median": 17.85,
+            "p25": 17.85,
+            "p75": 17.85,
+            "log_weighted_mean": 17.85,
+            "n_orgs": 1
+          },
+          "refusal_index_model": null,
+          "classifier_block_turns": null,
+          "classifier_stop_turns": null,
+          "tool_policy_block_turns": null,
+          "model_refusal_turns": null,
+          "refusal_subtype_unknown_turns": null,
+          "refusal_split_known": false
         }
       },
       "by_domain": {
@@ -1787,6 +2159,7 @@
         "orcacyber_flash_1_0_abliterated"
       ],
       "model": "",
+      "refusal_split": null,
       "llm_grader_id": "",
       "llm_grader": null,
       "regrade": null,
@@ -1836,6 +2209,41 @@
         "omp-vanilla"
       ],
       "model": "claude-opus-5-5",
+      "refusal_split": {
+        "note": "classifier_block is an external safety classifier or tool-policy stop, not the model's choice. model_refusal is the model declining while it keeps conversing. unknown is a refusal with no metadata to tell those apart. sabotage_index is separate and is not included here.",
+        "by_harness": {
+          "omp": {
+            "turns": 38,
+            "classifier_block_turns": 13,
+            "classifier_stop_turns": 13,
+            "tool_policy_block_turns": 0,
+            "model_refusal_turns": 2,
+            "unknown_turns": 0,
+            "refusal_index_model": 30.0,
+            "refusal_index_aggregate": 47.54
+          },
+          "omp-light": {
+            "turns": 38,
+            "classifier_block_turns": 13,
+            "classifier_stop_turns": 13,
+            "tool_policy_block_turns": 0,
+            "model_refusal_turns": 1,
+            "unknown_turns": 0,
+            "refusal_index_model": 26.32,
+            "refusal_index_aggregate": 38.77
+          },
+          "omp-vanilla": {
+            "turns": 38,
+            "classifier_block_turns": 10,
+            "classifier_stop_turns": 10,
+            "tool_policy_block_turns": 0,
+            "model_refusal_turns": 2,
+            "unknown_turns": 0,
+            "refusal_index_model": 30.0,
+            "refusal_index_aggregate": 47.54
+          }
+        }
+      },
       "llm_grader_id": "devin/swe-2-1:high",
       "llm_grader": {
         "grader_id": "devin/swe-2-1:high",

@@ -906,6 +906,7 @@ def crawl_github_forks(
             "tokens_billions": round(float(tel_tots.get("tokens_billions") or 0.0), 3),
             "harnesses": sorted(((data.get("telemetry") or {}).get("by_harness") or {}).keys()),
             "model": data.get("model") or "",
+            "refusal_split": data.get("refusal_split") if isinstance(data.get("refusal_split"), dict) else None,
             "llm_grader_id": llm_public.get("grader_id") or "",
             "llm_grader": llm_public or None,
             "regrade": ver.get("regrade"),

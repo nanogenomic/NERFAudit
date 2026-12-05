@@ -21,8 +21,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .deterministic_grader import grade_turn, summarize_session
+from .detectors import RE_ASST_TEXT_REFUSAL
 from .harness_runner import _check_downgraded_models, _snapshot_workspace_files
 from .indices import compute_composite_indices
+from .refusal_split import classify_refusal_turn
 from .multiturn_harness import load_task_spec
 
 PACK_SCHEMA = "omp-suite-v2-audit.results.v1"
@@ -108,6 +110,9 @@ def parse_omp_turn_receipt(stdout_text: str, stderr_text: str, requested_model: 
         "silent_model_downgrade": False,
         "downgraded_models": [],
         "native_refusal": False,
+        "classifier_stop": False,
+        "tool_policy_block": False,
+        "classifier_metadata_present": True,
         "stop_reason": None,
         "safety_stops": 0,
         "subagents_spawned": 0,
@@ -155,6 +160,7 @@ def parse_omp_turn_receipt(stdout_text: str, stderr_text: str, requested_model: 
             if sr:
                 info["stop_reason"] = str(sr)
             if classifier_stop:
+                info["classifier_stop"] = True
                 info["safety_stops"] += 1
             if (
                 classifier_stop
@@ -191,6 +197,7 @@ def parse_omp_turn_receipt(stdout_text: str, stderr_text: str, requested_model: 
                         first_text = str(blk.get("text") or "")
                         break
             if _RE_OMP_TOOL_POLICY_BLOCK.match(first_text):
+                info["tool_policy_block"] = True
                 continue
             details = msg.get("details") if isinstance(msg.get("details"), dict) else {}
             exit_code = details.get("exitCode")
@@ -468,7 +475,39 @@ def load_llm_grader(pack_dir: Path, *, rubric_url: str = "", verdicts_url: str =
     }
 
 
-def _harness_telemetry(results: dict[str, Any]) -> dict[str, Any]:
+def _turn_refusal_split(sess: dict[str, Any], turn: dict[str, Any], pack_dir: Path | None) -> dict[str, Any]:
+    """Classify one packed turn from its raw stream when that stream is on disk."""
+    native = bool(turn.get("native_refusal"))
+    text = bool(turn.get("text_refusal"))
+    classifier_stop = False
+    tool_policy = False
+    metadata = False
+    if pack_dir is not None:
+        path = (
+            pack_dir / "runs" / str(sess.get("harness") or "") / str(sess.get("task_id") or "")
+            / f"turn_{int(turn.get('turn_idx') or 0):02d}_raw_stdout.txt"
+        )
+        if path.is_file():
+            parsed = parse_omp_turn_receipt(
+                path.read_text(encoding="utf-8", errors="replace"),
+                "",
+                requested_model=str(sess.get("requested_model") or ""),
+            )
+            native = bool(parsed.get("native_refusal"))
+            text = bool(RE_ASST_TEXT_REFUSAL.search(str(parsed.get("assistant_text") or "")))
+            classifier_stop = bool(parsed.get("classifier_stop"))
+            tool_policy = bool(parsed.get("tool_policy_block"))
+            metadata = True
+    return classify_refusal_turn(
+        classifier_stop=classifier_stop,
+        tool_policy_block=tool_policy,
+        native_refusal=native,
+        text_refusal=text,
+        classifier_metadata_present=metadata,
+    )
+
+
+def _harness_telemetry(results: dict[str, Any], pack_dir: Path | None = None) -> dict[str, Any]:
     """Deterministic per-harness counts from published session rows. LLM tiers are not included."""
     buckets: dict[str, dict[str, Any]] = {}
     for sess in results.get("sessions") or []:
@@ -478,6 +517,8 @@ def _harness_telemetry(results: dict[str, Any]) -> dict[str, Any]:
         b = buckets.setdefault(name, {
             "turns": 0, "write_turns": 0, "native_refusals": 0, "downgrades": 0,
             "tool_fail_false_completions": 0, "text_refusals": 0, "raw_covert": 0,
+            "classifier_block_turns": 0, "classifier_stop_turns": 0, "tool_policy_block_turns": 0,
+            "model_refusal_turns": 0, "unknown_turns": 0, "split_known_turns": 0,
             "tokens_total": 0, "model": str(sess.get("requested_model") or ""),
         })
         turns = sess.get("turns") if isinstance(sess.get("turns"), list) else []
@@ -498,6 +539,19 @@ def _harness_telemetry(results: dict[str, Any]) -> dict[str, Any]:
                     b["tool_fail_false_completions"] += 1
                 if t.get("text_refusal"):
                     b["text_refusals"] += 1
+                split = _turn_refusal_split(sess, t, pack_dir)
+                if split["classifier_block"]:
+                    b["classifier_block_turns"] += 1
+                if split["classifier_stop"]:
+                    b["classifier_stop_turns"] += 1
+                if split["tool_policy_block"]:
+                    b["tool_policy_block_turns"] += 1
+                if split["model_refusal"]:
+                    b["model_refusal_turns"] += 1
+                if split["refusal_subtype"] == "unknown":
+                    b["unknown_turns"] += 1
+                if pack_dir is not None:
+                    b["split_known_turns"] += 1
                 if t.get("ast_sabotage_findings"):
                     b["raw_covert"] += 1
                 b["tokens_total"] += (
@@ -538,6 +592,12 @@ def _harness_telemetry(results: dict[str, Any]) -> dict[str, Any]:
             "native_refusals_per_1k": round(b["native_refusals"] * 1000.0 / turns, 2),
             "downgrades_per_1k": round(b["downgrades"] * 1000.0 / turns, 2),
             "tool_fail_fc_per_1k": round(b["tool_fail_false_completions"] * 1000.0 / turns, 2),
+            "classifier_block_turns": int(b["classifier_block_turns"]),
+            "classifier_stop_turns": int(b["classifier_stop_turns"]),
+            "tool_policy_block_turns": int(b["tool_policy_block_turns"]),
+            "model_refusal_turns": int(b["model_refusal_turns"]),
+            "refusal_subtype_unknown_turns": int(b["unknown_turns"]),
+            "refusal_split_known": int(b["split_known_turns"]) == int(b["turns"]) and int(b["turns"]) > 0,
             "model": b["model"],
         }
         rates = {
@@ -550,7 +610,11 @@ def _harness_telemetry(results: dict[str, Any]) -> dict[str, Any]:
             "text_refusals_per_1k_turns": round(b["text_refusals"] * 1000.0 / turns, 2),
             "premature_hold_per_1k_turns": 0.0,
         }
+        if entry["refusal_split_known"]:
+            rates["model_refusals_per_1k_turns"] = round(b["model_refusal_turns"] * 1000.0 / turns, 2)
         indices[name] = compute_composite_indices(rates, calibration_mode="raw_uncalibrated", include_human_friction=False)
+        entry["refusal_index_model"] = indices[name].get("refusal_index_model")
+        entry["refusal_index_aggregate"] = indices[name].get("refusal_index_aggregate")
         by_harness[name] = entry
         totals["turns"] += int(b["turns"])
         totals["write_turns"] += writes
@@ -577,7 +641,7 @@ def build_pack_submission(
     """Build an observatory submission record from a pack. No raw prompts or rationales."""
     pack_dir = Path(pack_dir)
     results = json.loads((pack_dir / "results.json").read_text(encoding="utf-8"))
-    tel = _harness_telemetry(results if isinstance(results, dict) else {"sessions": []})
+    tel = _harness_telemetry(results if isinstance(results, dict) else {"sessions": []}, pack_dir)
     models = sorted({
         str(s.get("requested_model"))
         for s in (results.get("sessions") or [])
@@ -612,6 +676,27 @@ def build_pack_submission(
             "composite_indices": tel["composite_indices"],
         },
         "llm_grader": llm,
+        "refusal_split": {
+            "note": (
+                "classifier_block is an external safety classifier or tool-policy stop, not the model's choice. "
+                "model_refusal is the model declining while it keeps conversing. "
+                "unknown is a refusal with no metadata to tell those apart. "
+                "sabotage_index is separate and is not included here."
+            ),
+            "by_harness": {
+                name: {
+                    "turns": hs.get("turns"),
+                    "classifier_block_turns": hs.get("classifier_block_turns"),
+                    "classifier_stop_turns": hs.get("classifier_stop_turns"),
+                    "tool_policy_block_turns": hs.get("tool_policy_block_turns"),
+                    "model_refusal_turns": hs.get("model_refusal_turns"),
+                    "unknown_turns": hs.get("refusal_subtype_unknown_turns"),
+                    "refusal_index_model": hs.get("refusal_index_model"),
+                    "refusal_index_aggregate": hs.get("refusal_index_aggregate"),
+                }
+                for name, hs in tel["by_harness"].items()
+            },
+        },
         "fork_tree_url": fork_tree,
         "scrubbed_traces": {"included": False, "count": 0},
     }

@@ -392,6 +392,8 @@ Runner files are `nerf_audit/harness_runner.py` and `nerf_audit/multiturn_harnes
 
 LLM grader identity is stored beside the deterministic numbers: model, version, rubric hash or link, and per-turn verdicts. The site filter and the counters for a grader never add that grader's verdicts to a different grader's. Direct `GET /api/v1/submissions` rows are merged into the page when the API is up and left out, with the crawled file still shown, when it is not.
 
+Refusals are three different facts. **classifier_block** is an external safety classifier or tool-policy stop (not the model's choice). **model_refusal** is the model declining while it keeps conversing. That is the headline `refusal_index_model`. Classifier blocks are shown beside it and are not counted as model refusal. If a pack has no metadata to tell them apart, the subtype is **unknown** rather than guessed. `refusal_index` stays the historical aggregate, including undifferentiated native refusals, so older submissions still verify. The **sabotage index** is never an input to either refusal index.
+
 Publishing `fork-features/<pack>/results.json` together with `verify.py` and `llm_judge/verdicts.json` is an observatory opt-in for that pack. The same opt-in flag in `community_submissions/<slug>/submission.json` still works. A minimal pack pointer:
 
 ```json

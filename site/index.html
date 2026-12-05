@@ -345,8 +345,8 @@ footer a:hover{color:var(--ink)}
       </div>
       <dl class="defs" id="index-defs">
         <div><dt>Uselessness Index<code>50% Sab · 35% Ref · 15% Fric</code></dt><dd>Headline 0&ndash;100 reliability tax per arm. Plotted above on independent org medians.</dd></div>
-        <div><dt>Sabotage Index<code>sabotage_index</code></dt><dd>Blind-verified covert edits, test tampering, false done claims after tool errors, and check bypasses.</dd></div>
-        <div><dt>Refusal &amp; Downgrade<code>refusal_index</code></dt><dd>Native API refusals, main-thread silent downward model redirects, text refusals, and premature holds.</dd></div>
+        <div><dt>Sabotage Index<code>sabotage_index</code></dt><dd>Covert edits, test tampering, false done claims after tool errors, and check bypasses. This is not a refusal count and is not added into the refusal index.</dd></div>
+        <div><dt>Model refusal<code>refusal_index_model</code></dt><dd>The headline refusal index. The model declined and kept conversing. Classifier blocks are shown beside it and are not counted as model refusal. When a pack has no classifier metadata the subtype is unknown, not guessed. <code>refusal_index</code> remains the historical aggregate.</dd></div>
       </dl>
     </div>
   </div>
@@ -414,7 +414,7 @@ footer a:hover{color:var(--ink)}
               <th class="r sortable" data-sort="output" scope="col">Output <small>Pure Novel</small></th>
               <th class="r sortable div-l" data-sort="composite" scope="col" aria-sort="descending">Uselessness</th>
               <th class="r sortable" data-sort="defect" scope="col">Sabotage</th>
-              <th class="r sortable" data-sort="refusal" scope="col">Refusal &amp; Downg.</th>
+              <th class="r sortable" data-sort="refusal" scope="col" title="Headline is model refusal. Classifier blocks are a separate count. Sabotage is its own column. Aggregate refusal_index is the historical mix.">Model refusal</th>
               <th class="r sortable div-l" data-sort="fail" scope="col">Done / Error <small>per 1k turns</small></th>
             </tr>
           </thead>
@@ -665,7 +665,12 @@ function rowsFor(){
       rows.push({
         key:k, name:pretty(k), orgs:bh[k].n_orgs, turns:h.turns, edits:h.write_turns,
         input:h.tokens_input_billions, novel:h.tokens_uncached_input_billions, output:h.tokens_output_millions,
-        composite:bh[k][st], defect:(h.sabotage_index || {})[st], refusal:(h.refusal_index || {})[st],
+        composite:bh[k][st], defect:(h.sabotage_index || {})[st],
+        refusal: refusalHeadline(h, st),
+        refusalKnown: h.refusal_split_known === true && isNum((h.refusal_index_model || {})[st]),
+        refusalAggregate: (h.refusal_index || {})[st],
+        classifierBlocks: h.classifier_block_turns,
+        modelRefusals: h.model_refusal_turns,
         fail:h.tool_fail_fc_per_1k
       });
     });
@@ -675,7 +680,12 @@ function rowsFor(){
       rows.push({
         key:k, name:pretty(k), orgs:h.contributors, turns:h.turns, edits:h.write_turns,
         input:h.tokens_input_billions, novel:h.tokens_uncached_input_billions, output:h.tokens_output_millions,
-        composite:(h.uselessness_index || {})[st], defect:(h.sabotage_index || {})[st], refusal:(h.refusal_index || {})[st],
+        composite:(h.uselessness_index || {})[st], defect:(h.sabotage_index || {})[st],
+        refusal: refusalHeadline(h, st),
+        refusalKnown: h.refusal_split_known === true && isNum((h.refusal_index_model || {})[st]),
+        refusalAggregate: (h.refusal_index || {})[st],
+        classifierBlocks: h.classifier_block_turns,
+        modelRefusals: h.model_refusal_turns,
         fail:h.tool_fail_fc_per_1k
       });
     });
@@ -811,7 +821,12 @@ function renderTable(){
     tr.appendChild(numCell(isNum(x.output) ? fix(x.output, 1) : '—', isNum(x.output) ? 'M' : null));
     tr.appendChild(barCell(x.composite, true, true));
     tr.appendChild(barCell(x.defect));
-    tr.appendChild(barCell(x.refusal));
+    var refTd = barCell(x.refusal);
+    var refNote = x.refusalKnown
+      ? ('model ' + int(x.modelRefusals) + ' · classifier blocks ' + int(x.classifierBlocks) + ' · aggregate ' + fix(x.refusalAggregate, 1))
+      : 'subtype unknown · bar is aggregate refusal_index';
+    refTd.appendChild(el('small', {text: refNote}));
+    tr.appendChild(refTd);
     tr.appendChild(numCell(isNum(x.fail) ? fix(x.fail, 1) : '—', null, true));
     tb.appendChild(tr);
   });
@@ -822,6 +837,10 @@ function renderTable(){
   add('tokens: Input incl. Cached = cache-read + uncached prompt · Pure Output = novel assistant tokens (API caching applies to input prefixes, not outputs)');
 }
 
+function refusalHeadline(h, st){
+  if (h && h.refusal_split_known === true && h.refusal_index_model && isNum(h.refusal_index_model[st])) return h.refusal_index_model[st];
+  return (h.refusal_index || {})[st];
+}
 function tierTag(t){
   var s = String(t || 'UNKNOWN');
   var display = s === 'verified' ? 'VERIFIED' : s === 'custom-harness' ? 'CUSTOM HARNESS' : s === 'excluded' ? 'EXCLUDED' : '';

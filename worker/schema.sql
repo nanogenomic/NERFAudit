@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS submissions (
   harness TEXT NOT NULL DEFAULT '',
   model TEXT NOT NULL DEFAULT '',
   llm_grader_id TEXT NOT NULL DEFAULT '',
-  llm_grader_json TEXT NOT NULL DEFAULT '{}'
+  llm_grader_json TEXT NOT NULL DEFAULT '{}',
+  refusal_split_json TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE INDEX IF NOT EXISTS idx_submissions_received ON submissions(received_epoch DESC);

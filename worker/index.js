@@ -18,7 +18,7 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "0cc96d9583486b873bb43568594e423f3f243cba1d57a8839bea5adb223da6af";
+  "f24c5f19b639d15837dbf35cd419a8a9811489a5ef260b47e5ea7672fb9c9274";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
@@ -708,8 +708,12 @@ async function evaluateSubmissionPayload(kind, payload, scrubbedTraces, identity
   const displayTier = isQuarantined ? "excluded" : "verified";
   const llmGrader = compactLlmGrader(payload);
   const facets = harnessAndModel(kind, payload, summary);
+  const refusalSplit = payload && typeof payload.refusal_split === "object" && payload.refusal_split
+    ? payload.refusal_split
+    : { subtype: "unknown", note: "No refusal subtype metadata on this submission." };
   summary.display_tier = displayTier;
   summary.model = facets.model;
+  summary.refusal_split = refusalSplit;
   summary.llm_grader_id = llmGrader ? llmGrader.grader_id : "";
   summary.llm_grader = llmGrader;
 
@@ -721,6 +725,7 @@ async function evaluateSubmissionPayload(kind, payload, scrubbedTraces, identity
     harness: facets.harness,
     model: facets.model,
     llmGrader,
+    refusalSplit,
     eligibleIndependent,
     coiAffiliation: declaredAff,
     coiDetected,
@@ -827,6 +832,14 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           neon_required: false,
           note: "Any grader may be recorded. Neon is one option. Results from different graders are stored and shown separately and are never blended into one unlabeled number.",
           fields: ["grader_id", "model", "provider", "version", "rubric_sha256", "rubric_url", "verdicts"],
+        },
+        refusal_split: {
+          classifier_block: "External safety classifier or tool-policy layer stopped the turn or blocked a tool. Not the model's choice. Not part of the headline refusal index.",
+          model_refusal: "The model declined and kept conversing. This is the headline refusal index (refusal_index_model).",
+          unknown: "Refusal-like signal with no metadata to distinguish classifier_block from model_refusal. Not guessed into either.",
+          sabotage_index: "Separate index. Never merged into refusal.",
+          refusal_index: "Historical aggregate, kept for backward compatibility. Includes undifferentiated native refusals.",
+          refusal_index_model: "Headline. model_refusal only; classifier blocks excluded.",
         },
         quickstart_cli: [
           "curl -fsSL https://nerfaudit.com/install.sh | bash",
@@ -1073,8 +1086,8 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
             verification_tier, eligible_independent, coi_affiliation, coi_detected,
             code_tree_sha256, manifest_match, payload_sha256, receipt_sha256,
             flags_json, summary_json, payload_json, ip_hash,
-            display_tier, harness, model, llm_grader_id, llm_grader_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            display_tier, harness, model, llm_grader_id, llm_grader_json, refusal_split_json
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           submissionId,
@@ -1104,7 +1117,8 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           evalRes.harness,
           evalRes.model,
           evalRes.llmGrader ? evalRes.llmGrader.grader_id : "",
-          JSON.stringify(evalRes.llmGrader || {})
+          JSON.stringify(evalRes.llmGrader || {}),
+          JSON.stringify(evalRes.refusalSplit || {})
         )
         .run();
 
@@ -1147,7 +1161,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
       const where = clauses.length ? "WHERE " + clauses.join(" AND ") : "";
       const sql = `SELECT submission_id, received_utc, kind, key_id, identity_level, identity_display,
         verification_tier, eligible_independent, coi_affiliation, manifest_match, payload_sha256,
-        receipt_sha256, flags_json, summary_json, display_tier, harness, model, llm_grader_id, llm_grader_json
+        receipt_sha256, flags_json, summary_json, display_tier, harness, model, llm_grader_id, llm_grader_json, refusal_split_json
         FROM submissions ${where} ORDER BY received_epoch DESC LIMIT ?`;
       const res = await db.prepare(sql).bind(...binds, limit).all();
       const rows = (res?.results || []).map((r) => ({
@@ -1170,6 +1184,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
         model: r.model || "",
         llm_grader_id: r.llm_grader_id || "",
         llm_grader: JSON.parse(r.llm_grader_json || "{}"),
+        refusal_split: JSON.parse(r.refusal_split_json || "{}"),
       }));
       return jsonResp({ total: rows.length, submissions: rows });
     }
@@ -1184,7 +1199,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
            identity_display, identity_verified_json, verification_tier, eligible_independent,
            coi_affiliation, coi_detected, code_tree_sha256, manifest_match, payload_sha256,
            receipt_sha256, flags_json, summary_json,
-           display_tier, harness, model, llm_grader_id, llm_grader_json
+           display_tier, harness, model, llm_grader_id, llm_grader_json, refusal_split_json
            FROM submissions WHERE submission_id = ?`
         )
         .bind(subMatch[1])
@@ -1215,6 +1230,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
         model: row.model || "",
         llm_grader_id: row.llm_grader_id || "",
         llm_grader: JSON.parse(row.llm_grader_json || "{}"),
+        refusal_split: JSON.parse(row.refusal_split_json || "{}"),
       });
     }
 
@@ -1235,7 +1251,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           .prepare(
             `SELECT submission_id, received_utc, kind, key_id, identity_level, identity_display,
              verification_tier, eligible_independent, coi_affiliation, receipt_sha256, summary_json,
-             display_tier, harness, model, llm_grader_id, llm_grader_json
+             display_tier, harness, model, llm_grader_id, llm_grader_json, refusal_split_json
              FROM submissions ORDER BY received_epoch DESC LIMIT 200`
           )
           .all();
@@ -1262,6 +1278,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
             model: r.model || "",
             llm_grader_id: r.llm_grader_id || "",
             llm_grader: JSON.parse(r.llm_grader_json || "{}"),
+            refusal_split: JSON.parse(r.refusal_split_json || "{}"),
           });
         }
       }

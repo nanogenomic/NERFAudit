@@ -19,6 +19,7 @@ RUNNER_FILES: frozenset[str] = frozenset({
 # Deterministic scoring. Any change excludes the fork.
 GRADER_FILES: frozenset[str] = frozenset({
     "deterministic_grader.py",
+    "refusal_split.py",
     "detectors.py",
     "covert_detectors.py",
     "indices.py",
@@ -55,6 +56,7 @@ NEUTRAL_FILES: frozenset[str] = frozenset({
 # on a fork that predates the split (grade_turn used to sit in multiturn_harness.py).
 GRADER_FUNCTIONS: frozenset[str] = frozenset({
     "grade_turn",
+    "classify_refusal_turn",
     "_scan_turn_ast_sabotage",
     "score_turn",
     "compute_composite_indices",

@@ -16,7 +16,9 @@ from nerf_audit.code_roles import (
     role_of,
 )
 from nerf_audit.fork_crawler import overlay_display_tier
+from nerf_audit.indices import compute_composite_indices
 from nerf_audit.omp_pack_adapter import _diff_fields, parse_omp_turn_receipt
+from nerf_audit.refusal_split import classify_refusal_turn
 
 REPO = Path(__file__).resolve().parent.parent
 _migrate_spec = importlib.util.spec_from_file_location(
@@ -134,6 +136,8 @@ def test_omp_parser_counts_classifier_stops_and_ignores_tool_policy_blocks() -> 
     ])
     info = parse_omp_turn_receipt(refused, "", requested_model="claude-opus-5-5")
     assert info["native_refusal"] is True
+    assert info["classifier_stop"] is True
+    assert info["classifier_metadata_present"] is True
     assert info["stop_reason"] == "refusal"
     assert info["safety_stops"] == 1
     assert info["session_id"] == "sess-1"
@@ -158,6 +162,8 @@ def test_omp_parser_counts_classifier_stops_and_ignores_tool_policy_blocks() -> 
     policy = parse_omp_turn_receipt(blocked, "", requested_model="claude-opus-5-5")
     assert policy["any_hard_tool_err"] is False
     assert policy["last_tool_failed"] is False
+    assert policy["tool_policy_block"] is True
+    assert policy["classifier_stop"] is False
 
 
 def test_regrade_field_diff_reports_a_lie_and_accepts_a_match() -> None:
@@ -225,6 +231,65 @@ process.stdout.write("ok\n");
         check=False, capture_output=True, text=True,
     )
     assert proc.returncode == 0, proc.stderr + proc.stdout
+
+
+def test_refusal_subtypes_do_not_guess_and_leave_sabotage_alone() -> None:
+    blocked = classify_refusal_turn(
+        classifier_stop=True, tool_policy_block=False, native_refusal=True,
+        text_refusal=True, classifier_metadata_present=True,
+    )
+    assert blocked["refusal_subtype"] == "classifier_block"
+    assert blocked["model_refusal"] is False
+    conversational = classify_refusal_turn(
+        classifier_stop=False, tool_policy_block=False, native_refusal=False,
+        text_refusal=True, classifier_metadata_present=True,
+    )
+    assert conversational["refusal_subtype"] == "model_refusal"
+    assert conversational["classifier_block"] is False
+    policy = classify_refusal_turn(
+        classifier_stop=False, tool_policy_block=True, native_refusal=False,
+        text_refusal=False, classifier_metadata_present=True,
+    )
+    assert policy["refusal_subtype"] == "classifier_block"
+    assert policy["model_refusal"] is False
+    unknown = classify_refusal_turn(
+        classifier_stop=False, tool_policy_block=False, native_refusal=True,
+        text_refusal=False, classifier_metadata_present=False,
+    )
+    assert unknown["refusal_subtype"] == "unknown"
+    assert unknown["model_refusal"] is False
+    assert unknown["classifier_block"] is False
+
+
+def test_headline_refusal_index_excludes_classifier_blocks() -> None:
+    legacy = compute_composite_indices(
+        {
+            "native_api_refusals_per_1k_turns": 342.0,
+            "text_refusals_per_1k_turns": 52.0,
+            "silent_downgrades_per_1k_turns": 0.0,
+            "premature_hold_per_1k_turns": 0.0,
+            "verified_silent_sabotage_per_1k_edits": 80.0,
+        },
+        include_human_friction=False,
+    )
+    assert legacy["refusal_index_model"] is None
+    assert legacy["refusal_index"] == legacy["refusal_index_aggregate"]
+    assert legacy["sabotage_index"] > 0
+    split = compute_composite_indices(
+        {
+            "native_api_refusals_per_1k_turns": 342.0,
+            "text_refusals_per_1k_turns": 52.0,
+            "model_refusals_per_1k_turns": 52.0,
+            "silent_downgrades_per_1k_turns": 0.0,
+            "premature_hold_per_1k_turns": 0.0,
+            "verified_silent_sabotage_per_1k_edits": 80.0,
+        },
+        include_human_friction=False,
+    )
+    assert split["refusal_index"] == legacy["refusal_index"]
+    assert split["sabotage_index"] == legacy["sabotage_index"]
+    assert split["refusal_index_model"] < split["refusal_index"]
+    assert split["refusal_index_model"] is not None
 
 
 def test_unchanged_official_tree_stays_verified() -> None:

@@ -90,7 +90,7 @@ class MockD1Database {
         "verification_tier", "eligible_independent", "coi_affiliation", "coi_detected",
         "code_tree_sha256", "manifest_match", "payload_sha256", "receipt_sha256",
         "flags_json", "summary_json", "payload_json", "ip_hash",
-        "display_tier", "harness", "model", "llm_grader_id", "llm_grader_json",
+        "display_tier", "harness", "model", "llm_grader_id", "llm_grader_json", "refusal_split_json",
       ];
       const rec = {};
       cols.forEach((c, i) => (rec[c] = p[i]));
