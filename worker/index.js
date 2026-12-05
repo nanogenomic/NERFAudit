@@ -18,16 +18,21 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "e57505fbe8652d6f44904404e76371df1d1c71be5f3b8669f595834d99bae1ef";
+  "21fdda98992081eb80e17c90b3b2fc7a17e3ff251414114ea2f0f48844660609";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
+  // Hook-installer tree, kept so packs signed on that branch still match.
+  "0f07692683422a544523a57f4381cb7b257c773105d9d987cbf57bea6a3551af",
+  // Deploy-fix tree, still accepted so submissions signed on that release stay valid.
+  "e57505fbe8652d6f44904404e76371df1d1c71be5f3b8669f595834d99bae1ef",
   // Previous official tree, still accepted so already-signed submissions stay valid.
   "d5785de77a2d766a49089c7fbd8a8ae76efdc0e66f21fb9cfe0d226d568c199a",
   "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23",
   // v1.2.0 c4c3ec6 official release hash (accepted for continuity across point releases)
   "0a1c6c6f8cf76bb328c76001d1842492bcd45c18eb7eac8b4081854d0ce80519",
 ]);
+
 
 const MAX_SUBMIT_BYTES = 512 * 1024; // 512 KiB strict bound
 const MAX_WELL_KNOWN_BYTES = 16 * 1024;

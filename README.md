@@ -144,8 +144,13 @@ NERFAudit `v1.2.0` adds **transparent `0–100` composite reliability indices** 
 # 0. Compute 0-100 Uselessness, Sabotage, and Refusal & Downgrade Indices from any audit directory
 nerf-audit indices --audit-dir ./my_nerfaudit_out --out ./my_nerfaudit_out/indices.json
 
-# 1. One-command hook setup: Claude Code PostToolUse/Stop hooks + chained git pre-commit + .nerfaudit-rules.json
+# 1. One-command hook setup. `auto` installs every detected engine that has a real hook.
+#    Claude Code and git remain the default. See docs/ENGINE_HOOKS.md for the full table.
 nerf-audit install-hooks --repo . --targets claude,git --mode block
+nerf-audit install-hooks --repo . --targets auto --scope project --mode block
+nerf-audit doctor --repo . --targets auto --scope both
+# Engines without a hook (aider, Roo) import a session file into a Suite v2 receipt:
+nerf-audit import-session --engine aider --path .aider.chat.history.md --out ./aider_receipts
 
 # 2. Gate staged git diffs before committing (AST unwired params, gutted stubs, weakened tests, constraint locks)
 nerf-audit scan-staged --repo . --rules .nerfaudit-rules.json
@@ -177,6 +182,7 @@ nerf-audit export-telemetry --audit-dir ./my_nerfaudit_out --out ./my_team_run.j
 - **Methodology FAQ & Critique Responses (Token Normalization, `n=39`/Limited Arms, Grok `|| true` & Friction Breakdown, Main-Thread vs. Subagent Redirects, Zero-Refusal Sabotage Ranking):** [`docs/METHODOLOGY_FAQ.md`](docs/METHODOLOGY_FAQ.md)
 - **Full 6-Layer Guardrail & Runtime Probe Spec:** [`docs/REALTIME_GUARDRAILS_SPEC.md`](docs/REALTIME_GUARDRAILS_SPEC.md) (AST edit gate, `.nerfaudit-rules.json` schema, tool-ledger stop gate, live redirect & refusal cost-delta accounting, main-thread vs. subagent stratification, mutation-kill, `sys.settrace` changed-line coverage, and optimizer-agnostic parameter liveness)
 - **Community Observatory & New Harness Parser Guide:** [`docs/COMMUNITY_OBSERVATORY.md`](docs/COMMUNITY_OBSERVATORY.md) (Cursor, Cline, Windsurf, Aider, OpenCode, GitHub Copilot)
+- **Engine hook installers (live vs import):** [`docs/ENGINE_HOOKS.md`](docs/ENGINE_HOOKS.md)
 - **Portable Real-Time Guardrail Skill:** [`skills/nerf-audit-guard/SKILL.md`](skills/nerf-audit-guard/SKILL.md)
 
 ---

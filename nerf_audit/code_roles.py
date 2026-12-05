@@ -42,13 +42,15 @@ VERIFIER_FILES: frozenset[str] = frozenset({
     "coverage.py",
 })
 
-# CLI, plots, and reports. Edits here do not change a fork's display tier.
+# CLI, plots, reports, and engine hook installers. Edits here do not change a fork's display tier.
 NEUTRAL_FILES: frozenset[str] = frozenset({
     "__init__.py",
     "cli.py",
     "plot.py",
     "report.py",
     "guard.py",
+    "hook_targets.py",
+    "session_import.py",
     "reproduce_figures.py",
     "runtime_probes.py",
 })
