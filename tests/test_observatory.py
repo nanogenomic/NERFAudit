@@ -104,6 +104,15 @@ def _resign_submission(sub_path: Path, data: dict) -> None:
     sub_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def test_worker_official_hash_matches_manifest() -> None:
+    """The Worker accepts the hash submissions embed from OFFICIAL_MANIFEST.json."""
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "nerf_audit" / "OFFICIAL_MANIFEST.json").read_text(encoding="utf-8"))
+    worker = (root / "worker" / "index.js").read_text(encoding="utf-8")
+    sha = manifest["code_tree_sha256"]
+    assert f'"{sha}"' in worker
+
+
 def test_code_integrity_detects_single_byte_tampering(tmp_path: Path) -> None:
     fake_pkg = tmp_path / "nerf_audit"
     fake_pkg.mkdir()
