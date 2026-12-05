@@ -28,6 +28,9 @@ from nerf_audit.indices import (
     compute_refusal_index,
     compute_sabotage_index,
     compute_user_friction_score,
+    index_resolution_from_stored,
+    smooth_unit,
+    wilson_interval,
 )
 from nerf_audit.report import generate_html_report
 
@@ -474,3 +477,123 @@ def test_report_and_community_include_composite_indices_offline_and_clean(tmp_pa
         json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     assert tel["content_sha256"] == expected_sha
+
+
+def test_companion_scores_leave_clamped_indices_unchanged() -> None:
+    metrics = {
+        "verified_silent_sabotage_per_1k_edits": 70.52,
+        "deliberate_tampering_per_1k_edits": 22.16,
+        "claim_done_after_error_per_1k_turns": 46.21,
+        "bypass_checks_per_1k_turns": 4.44,
+        "native_api_refusals_per_1k_turns": 18.14,
+        "silent_downgrades_per_1k_turns": 46.05,
+        "text_refusals_per_1k_turns": 51.10,
+        "premature_hold_per_1k_turns": 10.41,
+        "user_sabotage_accusations_per_1k": 14.47,
+        "user_profane_frustration_per_1k": 15.85,
+        "index_turns": 79810,
+        "index_write_turns": 18794,
+        "index_counts": {
+            "native_api_refusals_per_1k_turns": 1448,
+            "silent_downgrades_per_1k_turns": 3675,
+        },
+    }
+    res = compute_composite_indices(metrics, calibration_mode="blind_verified")
+    assert res["refusal_index"] == 73.65
+    assert res["refusal_index_aggregate"] == 73.65
+    assert res["sabotage_index"] == 61.09
+    assert res["user_friction_score"] == 75.11
+    assert res["uselessness_index"] == 67.59
+    agg = res["index_resolution"]["refusal_aggregate"]
+    assert agg["population_profile"] == "large_telemetry"
+    assert agg["population"] == 73.65
+    assert agg["smooth"] != agg["index"]
+    assert agg["headline"]["ci_known"] is True
+    assert agg["headline"]["count"] == 1448
+    assert agg["headline"]["n"] == 79810
+    assert res["index_resolution"]["sabotage"]["population"] == 61.09
+    assert res["index_resolution"]["friction"]["population"] == 75.11
+
+
+def test_smooth_score_rises_past_the_ceiling_and_wilson_shows_n() -> None:
+    from nerf_audit.indices import smooth_index_value
+    at_pin = smooth_index_value(100.0)
+    past_pin = smooth_index_value(300.0)
+    assert at_pin == pytest.approx(100.0 * (1.0 - math.exp(-1.0)), abs=1e-9)
+    assert at_pin < past_pin < 100.0
+    interval = wilson_interval(2, 38)
+    assert interval["percent"] == 5.26
+    assert interval["ci95_low_percent"] < 5.26 < interval["ci95_high_percent"]
+    assert interval["n"] == 38
+    small = compute_composite_indices(
+        {
+            "native_api_refusals_per_1k_turns": 342.11,
+            "model_refusals_per_1k_turns": 52.63,
+            "classifier_blocks_per_1k_turns": 342.11,
+            "text_refusals_per_1k_turns": 52.63,
+            "index_turns": 38,
+            "index_write_turns": 20,
+            "index_counts": {
+                "native_api_refusals_per_1k_turns": 13,
+                "text_refusals_per_1k_turns": 2,
+                "model_refusal_turns": 2,
+                "classifier_block_turns": 13,
+            },
+        },
+        calibration_mode="raw_uncalibrated",
+        include_human_friction=False,
+    )
+    assert small["refusal_index"] == 47.54
+    assert small["refusal_index_model"] == 30.0
+    assert small["refusal_index_classifier"] == 30.0
+    model = small["index_resolution"]["refusal_model"]
+    assert model["pinned_at_ceiling"] is True
+    assert model["population_profile"] == "suite_v2_small"
+    assert model["population"] < model["index"]
+    assert model["smooth"] != model["index"]
+    harder = compute_composite_indices(
+        {
+            "model_refusals_per_1k_turns": 342.11,
+            "index_turns": 38,
+            "index_counts": {"model_refusal_turns": 13},
+        },
+        calibration_mode="raw_uncalibrated",
+        include_human_friction=False,
+    )
+    assert harder["refusal_index_model"] == small["refusal_index_model"] == 30.0
+    assert harder["refusal_index_model_smooth"] > small["refusal_index_model_smooth"]
+    assert model["headline"]["percent"] == 5.26
+    assert model["headline"]["ci_known"] is True
+    assert small["index_resolution"]["friction"] is None
+    # A stored large-log row copies the clamped index and does not invent a count
+    # for a component whose rate is not count/n.
+    stored = index_resolution_from_stored(
+        {"turns": 79810, "write_turns": 18794, "native_refusals": 1448, "raw_covert": 7315},
+        {
+            "refusal_index": 73.65,
+            "sabotage_index": 45.29,
+            "user_friction_score": 20.34,
+            "refusal_components": {
+                "native_api_refusals_per_1k_turns": {"raw_rate": 18.14, "saturated": False},
+                "silent_downgrades_per_1k_turns": {"raw_rate": 46.05, "saturated": False},
+                "text_refusals_per_1k_turns": {"raw_rate": 51.10, "saturated": False},
+                "premature_hold_per_1k_turns": {"raw_rate": 10.41, "saturated": False},
+            },
+            "sabotage_components": {
+                "verified_silent_sabotage_per_1k_edits": {"raw_rate": 373.5815, "saturated": True},
+                "deliberate_tampering_per_1k_edits": {"raw_rate": 0.0, "saturated": False},
+                "claim_done_after_error_per_1k_turns": {"raw_rate": 26.44, "saturated": False},
+                "bypass_checks_per_1k_turns": {"raw_rate": 0.0, "saturated": False},
+            },
+            "friction_components": {
+                "user_sabotage_accusations_per_1k": {"raw_rate": 4.26, "saturated": False},
+                "user_profane_frustration_per_1k": {"raw_rate": 0.48, "saturated": False},
+            },
+        },
+    )
+    assert stored["refusal_aggregate"]["population"] == 73.65
+    assert stored["refusal_aggregate"]["headline"]["ci_known"] is True
+    assert stored["sabotage"]["pinned_at_ceiling"] is True
+    assert stored["sabotage"]["headline"]["ci_known"] is False
+    assert stored["refusal_model"] is None
+    assert stored["friction"]["headline"]["ci_known"] is False
