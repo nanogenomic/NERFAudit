@@ -1382,7 +1382,7 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
         "tokens_billions": 0.0, "tokens_input_billions": 0.0,
         "tokens_uncached_input_billions": 0.0, "tokens_output_millions": 0.0,
         "native_refusals": 0, "downgrades": 0, "tool_fail_fc": 0, "raw_covert": 0,
-        "classifier_block_turns": 0, "model_refusal_turns": 0, "unknown_turns": 0,
+        "classifier_block_turns": 0, "model_refusal_turns": 0, "model_deflection_turns": 0, "unknown_turns": 0,
         "tool_policy_block_turns": 0, "classifier_stop_turns": 0, "split_known": False,
         "uselessness_vw": [], "sabotage_vw": [], "refusal_vw": [], "refusal_model_vw": [],
     })
@@ -1425,6 +1425,7 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
                 b["split_known"] = True
                 b["classifier_block_turns"] += int(hs.get("classifier_block_turns") or 0)
                 b["model_refusal_turns"] += int(hs.get("model_refusal_turns") or 0)
+                b["model_deflection_turns"] += int(hs.get("model_deflection_turns") or 0)
                 b["unknown_turns"] += int(hs.get("refusal_subtype_unknown_turns") or 0)
                 b["tool_policy_block_turns"] += int(hs.get("tool_policy_block_turns") or 0)
                 b["classifier_stop_turns"] += int(hs.get("classifier_stop_turns") or 0)
@@ -1473,6 +1474,7 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             "classifier_stop_turns": b["classifier_stop_turns"] if b["split_known"] else None,
             "tool_policy_block_turns": b["tool_policy_block_turns"] if b["split_known"] else None,
             "model_refusal_turns": b["model_refusal_turns"] if b["split_known"] else None,
+            "model_deflection_turns": b["model_deflection_turns"] if b["split_known"] else None,
             "refusal_subtype_unknown_turns": b["unknown_turns"] if b["split_known"] else None,
             "refusal_split_known": b["split_known"],
         }

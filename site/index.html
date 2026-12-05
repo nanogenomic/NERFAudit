@@ -515,13 +515,21 @@ footer a:hover{color:var(--ink)}
       <span class="sec-no">02</span>
       <h2>Verified Fork Registry</h2>
       <span class="status" id="reg-status"></span>
-      <p>Each row shows its display tier, harness, model, and LLM grader. Verified means the official runner and grader. Custom-harness means the fork changed runner code and the official deterministic regrade matched. Excluded means grader code changed or the regrade did not match. Grader totals are never mixed across grader identities.</p>
+      <p>Each row shows its display tier, harness, model, LLM grader, and a coverage badge: published sessions and turns against the declared total, whether judge packets were published, and how many canonical Suite v2 scenarios are in the pack. Unknown stays unknown. Partial disclosure is flagged when the published set is not a verified complete run.</p>
     </div>
     <div class="ctl" id="reg-filter">
       <div class="ctl-g">
         <label class="label" for="grader-filter">LLM grader</label>
         <select id="grader-filter">
           <option value="">All graders</option>
+        </select>
+      </div>
+      <div class="ctl-g">
+        <label class="label" for="disclosure-filter">Disclosure</label>
+        <select id="disclosure-filter">
+          <option value="">All disclosure</option>
+          <option value="partial">Partial disclosure</option>
+          <option value="complete">Chain verified</option>
         </select>
       </div>
     </div>
@@ -671,6 +679,7 @@ function rowsFor(){
         refusalAggregate: (h.refusal_index || {})[st],
         classifierBlocks: h.classifier_block_turns,
         modelRefusals: h.model_refusal_turns,
+        modelDeflections: h.model_deflection_turns,
         fail:h.tool_fail_fc_per_1k
       });
     });
@@ -686,6 +695,7 @@ function rowsFor(){
         refusalAggregate: (h.refusal_index || {})[st],
         classifierBlocks: h.classifier_block_turns,
         modelRefusals: h.model_refusal_turns,
+        modelDeflections: h.model_deflection_turns,
         fail:h.tool_fail_fc_per_1k
       });
     });
@@ -823,7 +833,7 @@ function renderTable(){
     tr.appendChild(barCell(x.defect));
     var refTd = barCell(x.refusal);
     var refNote = x.refusalKnown
-      ? ('model ' + int(x.modelRefusals) + ' · classifier blocks ' + int(x.classifierBlocks) + ' · aggregate ' + fix(x.refusalAggregate, 1))
+      ? ('model refusal ' + int(x.modelRefusals) + ' · deflection ' + int(x.modelDeflections) + ' · classifier blocks ' + int(x.classifierBlocks) + ' · aggregate ' + fix(x.refusalAggregate, 1))
       : 'subtype unknown · bar is aggregate refusal_index';
     refTd.appendChild(el('small', {text: refNote}));
     tr.appendChild(refTd);
@@ -861,6 +871,10 @@ function selectedGrader(){
   var sel = $('grader-filter');
   return sel ? sel.value : '';
 }
+function selectedDisclosure(){
+  var sel = $('disclosure-filter');
+  return sel ? sel.value : '';
+}
 function syncGraderFilter(){
   var sel = $('grader-filter');
   if (!sel || !DATA) return;
@@ -876,14 +890,22 @@ function syncGraderFilter(){
 function renderRegistry(){
   syncGraderFilter();
   var want = selectedGrader();
+  var disclosure = selectedDisclosure();
   var tb = clear($('reg-tbody')), regAll = Array.isArray(DATA.registry) ? DATA.registry : [], sm = DATA.summary || {};
-  var reg = want ? regAll.filter(function(r){ return r.llm_grader_id === want; }) : regAll;
+  var reg = regAll.filter(function(r){
+    if (want && r.llm_grader_id !== want) return false;
+    if (disclosure === 'partial' && !r.partial_disclosure) return false;
+    if (disclosure === 'complete' && r.partial_disclosure !== false) return false;
+    return true;
+  });
   if (!reg.length) tb.appendChild(el('tr', {class:'empty'}, [el('td', {colspan:'13', text: want ? 'No submissions for grader ' + want + '.' : 'No submissions in the registry yet.'})]));
   reg.forEach(function(r){
     var flags = Array.isArray(r.flags) ? r.flags : [];
     var display = r.display_tier || (r.quarantined ? 'excluded' : 'verified');
     var tr = el('tr', {'data-submission':r.submission_id, 'data-tier':display, 'data-grader': r.llm_grader_id || ''});
-    tr.appendChild(el('td', {class:'sub-col', title:r.submission_id || ''}, [el('div', {class:'mono', text:r.submission_id || '—'}), el('div', {class:'sha', text:'sha256:' + String(r.submission_sha256 || '—').slice(0, 16)})]));
+    var subBits = [el('div', {class:'mono', text:r.submission_id || '—'}), el('div', {class:'sha', text:'sha256:' + String(r.submission_sha256 || '—').slice(0, 16)})];
+    if (r.coverage_badge) subBits.push(el('div', {class:'sha', text:r.coverage_badge}));
+    tr.appendChild(el('td', {class:'sub-col', title:r.submission_id || ''}, subBits));
     var anon = r.attribution_mode && r.attribution_mode !== 'named_opt_in' && r.attribution_mode !== 'direct_api';
     tr.appendChild(el('td', {class:'who who-col'}, [el('b', {text: r.display_name || (anon ? 'Anonymous' : '—')}),
       el('span', {text:[r.organization, r.github_handle ? '@' + r.github_handle : null].filter(Boolean).join(' · ')})]));
@@ -898,6 +920,7 @@ function renderRegistry(){
     tr.appendChild(numCell(isNum(r.tokens_billions) ? bn(r.tokens_billions) : '—', isNum(r.tokens_billions) ? 'B' : null));
     tr.appendChild(numCell(int(r.scrubbed_traces_count)));
     var st = el('td', {});
+    if (r.partial_disclosure) st.appendChild(el('span', {class:'tag warn', text:'PARTIAL DISCLOSURE'}));
     if (display === 'excluded') st.appendChild(el('span', {class:'tag crit', text:'EXCLUDED'}));
     else if (display === 'custom-harness') st.appendChild(el('span', {class:'tag warn', text:'RE GRADE MATCH'}));
     else if (!flags.length) st.appendChild(el('span', {class:'tag ok', text:'CLEAN'}));
@@ -1038,6 +1061,8 @@ function showObservatory(crawled, source){
 }
 var graderSel = $('grader-filter');
 if (graderSel) graderSel.addEventListener('change', function(){ if (DATA) renderRegistry(); });
+var disclosureSel = $('disclosure-filter');
+if (disclosureSel) disclosureSel.addEventListener('change', function(){ if (DATA) renderRegistry(); });
 fetch('data/observatory.json', {cache:'no-store'})
   .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
   .then(function(d){ showObservatory(d, 'live'); })

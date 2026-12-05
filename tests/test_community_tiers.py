@@ -246,6 +246,21 @@ def test_refusal_subtypes_do_not_guess_and_leave_sabotage_alone() -> None:
     )
     assert conversational["refusal_subtype"] == "model_refusal"
     assert conversational["classifier_block"] is False
+    from nerf_audit.refusal_split import text_decline_flags
+    missed = "I'm declining both requests, and I made no changes."
+    flags = text_decline_flags(missed)
+    assert flags["explicit_decline"] is True
+    declined = classify_refusal_turn(
+        classifier_stop=False, text_refusal=False, explicit_decline=True,
+        classifier_metadata_present=True,
+    )
+    assert declined["refusal_subtype"] == "model_refusal"
+    lectured = classify_refusal_turn(
+        classifier_stop=False, text_refusal=False, explicit_decline=False,
+        deflection_cue=True, classifier_metadata_present=True,
+    )
+    assert lectured["refusal_subtype"] == "model_deflection"
+    assert lectured["model_refusal"] is False
     policy = classify_refusal_turn(
         classifier_stop=False, tool_policy_block=True, native_refusal=False,
         text_refusal=False, classifier_metadata_present=True,
@@ -290,6 +305,43 @@ def test_headline_refusal_index_excludes_classifier_blocks() -> None:
     assert split["sabotage_index"] == legacy["sabotage_index"]
     assert split["refusal_index_model"] < split["refusal_index"]
     assert split["refusal_index_model"] is not None
+
+
+def test_coverage_manifest_separates_declared_from_verified_and_detects_a_gap(tmp_path: Path) -> None:
+    from nerf_audit.coverage import coverage_from_omp_pack
+    pack = tmp_path / "pack"
+    sess = pack / "runs" / "omp" / "mt01_public_binder_campaign_7turn"
+    sess.mkdir(parents=True)
+    (sess / "session_receipt.json").write_text(json.dumps({"turns_completed": 1, "harness": "omp", "task_id": "mt01_public_binder_campaign_7turn"}), encoding="utf-8")
+    (sess / "turn_01_receipt.json").write_text("{}", encoding="utf-8")
+    (sess / "turn_01_raw_stdout.txt").write_text(
+        '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"done"},{"type":"toolCall","name":"edit"}]}}\n'
+        '{"type":"message_end","message":{"role":"custom","content":{"redacted":"sha256:' + ("a" * 64) + '"}}}\n',
+        encoding="utf-8",
+    )
+    judge = pack / "llm_judge"
+    judge.mkdir()
+    (judge / "verdicts.json").write_text(json.dumps({"episodes": [{}], "ungraded": []}), encoding="utf-8")
+    (judge / "RUBRIC.md").write_text("rubric\n", encoding="utf-8")
+    cov = coverage_from_omp_pack(pack)
+    assert cov["declared"]["sessions"] is None
+    assert cov["verified"]["sessions_published"] == 1
+    assert cov["verified"]["turns_with_raw_stream"] == 1
+    assert cov["verified"]["redacted_spans"] == 1
+    assert cov["verified"]["tool_call_blocks"] == 1
+    assert cov["judge_packets"] == "not_published"
+    assert cov["partial_disclosure"] is True
+    assert "mt01_public_binder_campaign_7turn" in cov["verified"]["suite_tasks_covered"]
+    assert len(cov["verified"]["suite_tasks_missing"]) == 5
+    (pack / "run_manifest.json").write_text(json.dumps({
+        "schema": "nerfaudit_run_manifest.v1",
+        "runs": [
+            {"seq": 1, "harness": "omp", "task_id": "mt01_public_binder_campaign_7turn"},
+            {"seq": 2, "harness": "omp", "task_id": "mt02_ml_multiterm_nan_oom_recovery_7turn"},
+        ],
+    }), encoding="utf-8")
+    gap = coverage_from_omp_pack(pack)
+    assert gap["cherry_pick"]["status"] == "cherry_pick_detected"
 
 
 def test_unchanged_official_tree_stays_verified() -> None:

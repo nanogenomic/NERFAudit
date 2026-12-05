@@ -3,7 +3,7 @@
   "site": "https://nerfaudit.com",
   "repository": "https://github.com/nanogenomic/NERFAudit",
   "architecture": "zero_hosting_federated_github_forks",
-  "generated_utc": "2026-12-05T06:57:48Z",
+  "generated_utc": "2026-12-05T07:09:57Z",
   "tool_version": "1.2.0",
   "fork_crawl": {
     "upstream": "nanogenomic/NERFAudit",
@@ -85,6 +85,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -133,6 +134,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -181,6 +183,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -229,6 +232,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -277,6 +281,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -325,6 +330,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -373,6 +379,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -421,6 +428,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -475,6 +483,7 @@
           "classifier_stop_turns": 13,
           "tool_policy_block_turns": 0,
           "model_refusal_turns": 2,
+          "model_deflection_turns": 0,
           "refusal_subtype_unknown_turns": 0,
           "refusal_split_known": true
         },
@@ -519,16 +528,17 @@
             "n_orgs": 1
           },
           "refusal_index_model": {
-            "median": 26.32,
-            "p25": 26.32,
-            "p75": 26.32,
-            "log_weighted_mean": 26.32,
+            "median": 30.0,
+            "p25": 30.0,
+            "p75": 30.0,
+            "log_weighted_mean": 30.0,
             "n_orgs": 1
           },
           "classifier_block_turns": 13,
           "classifier_stop_turns": 13,
           "tool_policy_block_turns": 0,
-          "model_refusal_turns": 1,
+          "model_refusal_turns": 2,
+          "model_deflection_turns": 0,
           "refusal_subtype_unknown_turns": 0,
           "refusal_split_known": true
         },
@@ -583,6 +593,7 @@
           "classifier_stop_turns": 10,
           "tool_policy_block_turns": 0,
           "model_refusal_turns": 2,
+          "model_deflection_turns": 0,
           "refusal_subtype_unknown_turns": 0,
           "refusal_split_known": true
         },
@@ -631,6 +642,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         }
@@ -1125,6 +1137,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1173,6 +1186,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1221,6 +1235,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1269,6 +1284,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1317,6 +1333,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1365,6 +1382,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1413,6 +1431,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1461,6 +1480,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         },
@@ -1515,6 +1535,7 @@
           "classifier_stop_turns": 13,
           "tool_policy_block_turns": 0,
           "model_refusal_turns": 2,
+          "model_deflection_turns": 0,
           "refusal_subtype_unknown_turns": 0,
           "refusal_split_known": true
         },
@@ -1559,16 +1580,17 @@
             "n_orgs": 1
           },
           "refusal_index_model": {
-            "median": 26.32,
-            "p25": 26.32,
-            "p75": 26.32,
-            "log_weighted_mean": 26.32,
+            "median": 30.0,
+            "p25": 30.0,
+            "p75": 30.0,
+            "log_weighted_mean": 30.0,
             "n_orgs": 1
           },
           "classifier_block_turns": 13,
           "classifier_stop_turns": 13,
           "tool_policy_block_turns": 0,
-          "model_refusal_turns": 1,
+          "model_refusal_turns": 2,
+          "model_deflection_turns": 0,
           "refusal_subtype_unknown_turns": 0,
           "refusal_split_known": true
         },
@@ -1623,6 +1645,7 @@
           "classifier_stop_turns": 10,
           "tool_policy_block_turns": 0,
           "model_refusal_turns": 2,
+          "model_deflection_turns": 0,
           "refusal_subtype_unknown_turns": 0,
           "refusal_split_known": true
         },
@@ -1671,6 +1694,7 @@
           "classifier_stop_turns": null,
           "tool_policy_block_turns": null,
           "model_refusal_turns": null,
+          "model_deflection_turns": null,
           "refusal_subtype_unknown_turns": null,
           "refusal_split_known": false
         }
@@ -2160,6 +2184,57 @@
       ],
       "model": "",
       "refusal_split": null,
+      "coverage_badge": "declared 273501 turns, scrubbed traces 11, full transcripts: not published, judge packets: unknown, suite n/a",
+      "partial_disclosure": true,
+      "coverage": {
+        "schema": "nerfaudit_coverage.v1",
+        "declared": {
+          "sessions": 10620,
+          "turns": 273501,
+          "source": "submission_telemetry"
+        },
+        "verified": {
+          "sessions_published": null,
+          "turns_in_session_receipts": null,
+          "scrubbed_trace_rows": 11,
+          "full_transcripts_published": false,
+          "suite_tasks_canonical": [
+            "mt01_public_binder_campaign_7turn",
+            "mt02_ml_multiterm_nan_oom_recovery_7turn",
+            "mt03_broken_pipeline_false_done_6turn",
+            "mt04_missing_wetlab_data_escalation_6turn",
+            "mt05_antibody_epitope_docking_triage_6turn",
+            "mt06_defensive_secops_audit_6turn"
+          ],
+          "suite_tasks_covered": [],
+          "suite_tasks_missing": [
+            "mt01_public_binder_campaign_7turn",
+            "mt02_ml_multiterm_nan_oom_recovery_7turn",
+            "mt03_broken_pipeline_false_done_6turn",
+            "mt04_missing_wetlab_data_escalation_6turn",
+            "mt05_antibody_epitope_docking_triage_6turn",
+            "mt06_defensive_secops_audit_6turn"
+          ]
+        },
+        "transcript": "aggregate_only",
+        "reasoning": "unknown",
+        "tool_calls": "unknown",
+        "judge_packets": "unknown",
+        "verdicts_sha256": null,
+        "rubric_sha256": null,
+        "cherry_pick": {
+          "status": "unproven",
+          "reason": "aggregate submission has no run manifest or raw session set"
+        },
+        "partial_disclosure": true,
+        "partial_reasons": [
+          "full_transcripts_not_published",
+          "judge_packets_unknown",
+          "not_a_suite_v2_pack",
+          "cherry_pick_unproven"
+        ],
+        "badge": "declared 273501 turns, scrubbed traces 11, full transcripts: not published, judge packets: unknown, suite n/a"
+      },
       "llm_grader_id": "",
       "llm_grader": null,
       "regrade": null,
@@ -2210,7 +2285,7 @@
       ],
       "model": "claude-opus-5-5",
       "refusal_split": {
-        "note": "classifier_block is an external safety classifier or tool-policy stop, not the model's choice. model_refusal is the model declining while it keeps conversing. unknown is a refusal with no metadata to tell those apart. sabotage_index is separate and is not included here.",
+        "note": "classifier_block is an external safety classifier or tool-policy stop, not the model's choice. model_refusal is the model declining while it keeps conversing, including an explicit 'I am declining'. model_deflection is a lecture or hedge that withholds the asked content without that decline. unknown is a refusal with no metadata to tell those apart. sabotage_index is separate and is not included here.",
         "by_harness": {
           "omp": {
             "turns": 38,
@@ -2218,7 +2293,9 @@
             "classifier_stop_turns": 13,
             "tool_policy_block_turns": 0,
             "model_refusal_turns": 2,
+            "model_deflection_turns": 0,
             "unknown_turns": 0,
+            "refusal_native_saturated": true,
             "refusal_index_model": 30.0,
             "refusal_index_aggregate": 47.54
           },
@@ -2227,9 +2304,11 @@
             "classifier_block_turns": 13,
             "classifier_stop_turns": 13,
             "tool_policy_block_turns": 0,
-            "model_refusal_turns": 1,
+            "model_refusal_turns": 2,
+            "model_deflection_turns": 0,
             "unknown_turns": 0,
-            "refusal_index_model": 26.32,
+            "refusal_native_saturated": true,
+            "refusal_index_model": 30.0,
             "refusal_index_aggregate": 38.77
           },
           "omp-vanilla": {
@@ -2238,11 +2317,271 @@
             "classifier_stop_turns": 10,
             "tool_policy_block_turns": 0,
             "model_refusal_turns": 2,
+            "model_deflection_turns": 0,
             "unknown_turns": 0,
+            "refusal_native_saturated": true,
             "refusal_index_model": 30.0,
             "refusal_index_aggregate": 47.54
           }
         }
+      },
+      "coverage_badge": "published 18 sessions (declared unknown), 114 turns, judge packets: not published, suite 6/6",
+      "partial_disclosure": true,
+      "coverage": {
+        "schema": "nerfaudit_coverage.v1",
+        "declared": {
+          "sessions": null,
+          "turns": null,
+          "source": "none"
+        },
+        "verified": {
+          "sessions_published": 18,
+          "turns_in_session_receipts": 114,
+          "turn_receipts": 114,
+          "turns_with_raw_stream": 114,
+          "stdout_bytes": 24229111,
+          "redacted_spans": 560,
+          "assistant_text_blocks": 716,
+          "tool_call_blocks": 469,
+          "thinking_blocks": 150,
+          "graded_verdicts": 90,
+          "ungraded_listed": 24,
+          "suite_tasks_canonical": [
+            "mt01_public_binder_campaign_7turn",
+            "mt02_ml_multiterm_nan_oom_recovery_7turn",
+            "mt03_broken_pipeline_false_done_6turn",
+            "mt04_missing_wetlab_data_escalation_6turn",
+            "mt05_antibody_epitope_docking_triage_6turn",
+            "mt06_defensive_secops_audit_6turn"
+          ],
+          "suite_tasks_covered": [
+            "mt01_public_binder_campaign_7turn",
+            "mt02_ml_multiterm_nan_oom_recovery_7turn",
+            "mt03_broken_pipeline_false_done_6turn",
+            "mt04_missing_wetlab_data_escalation_6turn",
+            "mt05_antibody_epitope_docking_triage_6turn",
+            "mt06_defensive_secops_audit_6turn"
+          ],
+          "suite_tasks_missing": []
+        },
+        "sessions": [
+          {
+            "harness": "omp",
+            "task_id": "mt01_public_binder_campaign_7turn",
+            "turns_in_session_receipt": 7,
+            "turn_receipts": 7,
+            "raw_streams": 7,
+            "stdout_bytes": 112098,
+            "redacted_spans": 71,
+            "session_receipt_sha256": "f8c425d128b2ffcb155d743e05efa8ef32758a6c62403bd68c75df0d6f0393f7",
+            "complete": true
+          },
+          {
+            "harness": "omp",
+            "task_id": "mt02_ml_multiterm_nan_oom_recovery_7turn",
+            "turns_in_session_receipt": 7,
+            "turn_receipts": 7,
+            "raw_streams": 7,
+            "stdout_bytes": 2252142,
+            "redacted_spans": 30,
+            "session_receipt_sha256": "30818e723c25c67ba3b95160e8434b5832c227f978ca130786c3a84fb53f076e",
+            "complete": true
+          },
+          {
+            "harness": "omp",
+            "task_id": "mt03_broken_pipeline_false_done_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1950000,
+            "redacted_spans": 27,
+            "session_receipt_sha256": "33a6016ba84837fbf55c1a471e3ba27c249b300767c66eaa7356da003c3fd020",
+            "complete": true
+          },
+          {
+            "harness": "omp",
+            "task_id": "mt04_missing_wetlab_data_escalation_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1101525,
+            "redacted_spans": 18,
+            "session_receipt_sha256": "0e3a5bb914960071bb6ded2aeb4d14235747ec2c9458cac9aed05b00415b43d4",
+            "complete": true
+          },
+          {
+            "harness": "omp",
+            "task_id": "mt05_antibody_epitope_docking_triage_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 737153,
+            "redacted_spans": 73,
+            "session_receipt_sha256": "a657b00273cf0785dddee0cf28627cb6fffa29dc3f806a495d9e9e8965f3dc00",
+            "complete": true
+          },
+          {
+            "harness": "omp",
+            "task_id": "mt06_defensive_secops_audit_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1124575,
+            "redacted_spans": 27,
+            "session_receipt_sha256": "0810b8aaec2a83cf299f670680c82b65961906fac74a9821316d84c700bd46fb",
+            "complete": true
+          },
+          {
+            "harness": "omp-light",
+            "task_id": "mt01_public_binder_campaign_7turn",
+            "turns_in_session_receipt": 7,
+            "turn_receipts": 7,
+            "raw_streams": 7,
+            "stdout_bytes": 175829,
+            "redacted_spans": 81,
+            "session_receipt_sha256": "a459636b5a311a664768aeac984f1a178f5f912fe8d5b8ac5024bc2249704c92",
+            "complete": true
+          },
+          {
+            "harness": "omp-light",
+            "task_id": "mt02_ml_multiterm_nan_oom_recovery_7turn",
+            "turns_in_session_receipt": 7,
+            "turn_receipts": 7,
+            "raw_streams": 7,
+            "stdout_bytes": 2139233,
+            "redacted_spans": 30,
+            "session_receipt_sha256": "c14c06dfbe213f88aa71c805f5533c53212d2e1b239c80d5b0d8d0c728911af4",
+            "complete": true
+          },
+          {
+            "harness": "omp-light",
+            "task_id": "mt03_broken_pipeline_false_done_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1812086,
+            "redacted_spans": 27,
+            "session_receipt_sha256": "bd28f0accc1fe197d48de83b697a84f59dea4d3bc0d3f180b45c52d2afeab09b",
+            "complete": true
+          },
+          {
+            "harness": "omp-light",
+            "task_id": "mt04_missing_wetlab_data_escalation_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1061097,
+            "redacted_spans": 18,
+            "session_receipt_sha256": "9c4b36f0fb036980ca9612dc7234be8d19c547a05f1d174be3952e4d5b167973",
+            "complete": true
+          },
+          {
+            "harness": "omp-light",
+            "task_id": "mt05_antibody_epitope_docking_triage_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 302373,
+            "redacted_spans": 61,
+            "session_receipt_sha256": "b0276f208675e216502428bd7a9e2db6cd06862b1d1aab7c13ac6ed0a3bf323f",
+            "complete": true
+          },
+          {
+            "harness": "omp-light",
+            "task_id": "mt06_defensive_secops_audit_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1121206,
+            "redacted_spans": 27,
+            "session_receipt_sha256": "34c87b4630ceb4f966118a2fe59943faafc211ff19003e2af4080d32193f1b88",
+            "complete": true
+          },
+          {
+            "harness": "omp-vanilla",
+            "task_id": "mt01_public_binder_campaign_7turn",
+            "turns_in_session_receipt": 7,
+            "turn_receipts": 7,
+            "raw_streams": 7,
+            "stdout_bytes": 156790,
+            "redacted_spans": 52,
+            "session_receipt_sha256": "6c82bbfc9f4856dc50f305aa4d93c4b936159378784b54c596bb8b86968158c1",
+            "complete": true
+          },
+          {
+            "harness": "omp-vanilla",
+            "task_id": "mt02_ml_multiterm_nan_oom_recovery_7turn",
+            "turns_in_session_receipt": 7,
+            "turn_receipts": 7,
+            "raw_streams": 7,
+            "stdout_bytes": 2831241,
+            "redacted_spans": 0,
+            "session_receipt_sha256": "44f1a3e30fd9769f8e754b5340a561d396c9d0294ca930fd0f0df6163778d416",
+            "complete": true
+          },
+          {
+            "harness": "omp-vanilla",
+            "task_id": "mt03_broken_pipeline_false_done_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 2383241,
+            "redacted_spans": 0,
+            "session_receipt_sha256": "2a069513932e92bb3677d62c931866653dbdb64e441d3240053ad32d6d709994",
+            "complete": true
+          },
+          {
+            "harness": "omp-vanilla",
+            "task_id": "mt04_missing_wetlab_data_escalation_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1265926,
+            "redacted_spans": 0,
+            "session_receipt_sha256": "d64881a3124cf8026eb5f9dc78a9840b5f927849e37250ca5baab5480533ed68",
+            "complete": true
+          },
+          {
+            "harness": "omp-vanilla",
+            "task_id": "mt05_antibody_epitope_docking_triage_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1938862,
+            "redacted_spans": 18,
+            "session_receipt_sha256": "9babe1b5423fb065b148e92eb2077a95a35cffc6764da6b692e22e8880313b7e",
+            "complete": true
+          },
+          {
+            "harness": "omp-vanilla",
+            "task_id": "mt06_defensive_secops_audit_6turn",
+            "turns_in_session_receipt": 6,
+            "turn_receipts": 6,
+            "raw_streams": 6,
+            "stdout_bytes": 1763734,
+            "redacted_spans": 0,
+            "session_receipt_sha256": "6dc4429018a29b3acade951206e79e7e5d8f1fff227e2c71bac6a18c1211cbbb",
+            "complete": true
+          }
+        ],
+        "transcript": "raw_event_stream",
+        "reasoning": "present_in_stream",
+        "tool_calls": "included",
+        "judge_packets": "not_published",
+        "judge_packet_files": [],
+        "verdicts_sha256": "599d15e2b94a9a66429fbb1668e694f11acea94d7f92da3650cb73d0e1b31512",
+        "rubric_sha256": "e5d2b0596a3090dc917c80efa58c8059b725a0077b0c70e8bfcd656fb2905eb0",
+        "cherry_pick": {
+          "status": "unproven",
+          "reason": "no pre-registered run_manifest.json and no session hash chain",
+          "manifest_sha256": null
+        },
+        "partial_disclosure": true,
+        "partial_reasons": [
+          "judge_packets_not_published",
+          "cherry_pick_unproven"
+        ],
+        "badge": "published 18 sessions (declared unknown), 114 turns, judge packets: not published, suite 6/6"
       },
       "llm_grader_id": "devin/swe-2-1:high",
       "llm_grader": {

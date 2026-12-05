@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__
+from .coverage import coverage_from_community_submission
 from .code_roles import (
     DISPLAY_CUSTOM_HARNESS,
     DISPLAY_EXCLUDED,
@@ -61,7 +62,7 @@ MAX_TRACES_BYTES = 512 * 1024      # 512 KiB hard cap for optional hash-checked 
 MAX_EVIDENCE_BYTES = 2 * 1024 * 1024  # recorded receipts, streams, and workspace bundles
 HTTP_TIMEOUT_S = 10
 _COMPARE_FILE_CAP = 300
-_ADAPTER_CACHE_VERSION = "omp-pack-2"
+_ADAPTER_CACHE_VERSION = "omp-pack-3"
 _CODE_ONLY_FLAGS = frozenset({"MODIFIED_CODE_TREE", "DIRTY_PACKAGE_TREE", "RUNNER_CODE_MODIFIED"})
 
 _SAFE_OWNER_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
@@ -789,6 +790,8 @@ def crawl_github_forks(
         for sp in sorted(sroot.glob("*/submission.json")):
             ver = verify_submission(sp, official_manifest=manifest, package_dir=package_dir)
             data = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
+            if not isinstance(data.get("coverage"), dict):
+                data["coverage"] = coverage_from_community_submission(sp.parent, data)
             slug = sp.parent.name
             all_records.append({
                 "source": "upstream_baseline",
@@ -907,6 +910,9 @@ def crawl_github_forks(
             "harnesses": sorted(((data.get("telemetry") or {}).get("by_harness") or {}).keys()),
             "model": data.get("model") or "",
             "refusal_split": data.get("refusal_split") if isinstance(data.get("refusal_split"), dict) else None,
+            "coverage_badge": (data.get("coverage") or {}).get("badge") if isinstance(data.get("coverage"), dict) else None,
+            "partial_disclosure": bool((data.get("coverage") or {}).get("partial_disclosure")) if isinstance(data.get("coverage"), dict) else None,
+            "coverage": data.get("coverage") if isinstance(data.get("coverage"), dict) else None,
             "llm_grader_id": llm_public.get("grader_id") or "",
             "llm_grader": llm_public or None,
             "regrade": ver.get("regrade"),

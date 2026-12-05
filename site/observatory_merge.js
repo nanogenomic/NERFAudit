@@ -63,6 +63,8 @@
       model: sub.model || summary.model || "",
       llm_grader_id: graderId,
       llm_grader: grader && graderId ? grader : null,
+      coverage_badge: sub.coverage_badge || summary.coverage_badge || null,
+      partial_disclosure: sub.partial_disclosure === true || summary.partial_disclosure === true,
       scrubbed_traces_count: Number(summary.scrubbed_traces_count || 0),
       submission_sha256: String(sub.payload_sha256 || "").slice(0, 16),
       code_verified: Boolean(sub.manifest_match),

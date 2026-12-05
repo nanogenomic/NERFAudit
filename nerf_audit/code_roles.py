@@ -39,6 +39,7 @@ VERIFIER_FILES: frozenset[str] = frozenset({
     "scrubber.py",
     "code_roles.py",
     "omp_pack_adapter.py",
+    "coverage.py",
 })
 
 # CLI, plots, and reports. Edits here do not change a fork's display tier.
