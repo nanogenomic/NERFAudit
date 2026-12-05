@@ -35,8 +35,14 @@ DEFAULT_GUARD_RULES: dict[str, Any] = {
 }
 
 _WRITE_TOOLS = frozenset(("write", "write_file", "create_file", "save_file"))
-_EDIT_TOOLS = frozenset(("edit", "edit_file", "multiedit", "multi_edit", "patch", "search_replace", "replace_in_file"))
-_SHELL_TOOLS = frozenset(("bash", "terminal", "shell", "run_terminal_command", "run_command"))
+_EDIT_TOOLS = frozenset((
+    "edit", "edit_file", "multiedit", "multi_edit", "patch", "search_replace", "replace_in_file",
+    "replace", "apply_patch", "strreplace",
+))
+_SHELL_TOOLS = frozenset((
+    "bash", "terminal", "shell", "run_terminal_command", "run_command",
+    "run_shell_command", "shell_command", "execute_command", "exec_command",
+))
 _ASSERT_CALL_NAMES = frozenset((
     "raises", "warns", "fail", "approx", "assertEqual", "assertTrue", "assertFalse",
     "assertIn", "assertNotIn", "assertRaises", "assertAlmostEqual", "assertGreater",
@@ -447,6 +453,21 @@ def _ledger_file(session_id: str, ledger_dir: Path | None = None) -> Path:
     base = Path(ledger_dir) if ledger_dir is not None else (Path(tempfile.gettempdir()) / "nerfaudit_ledger")
     safe_sid = re.sub(r"[^A-Za-z0-9._-]+", "_", session_id or "default")[:120] or "default"
     return base / f"{safe_sid}.jsonl"
+
+
+def remember_assistant_text(session_id: str, text: str, ledger_dir: Path | None = None) -> Path:
+    """Remember the latest assistant text for stop hooks whose payload omits it."""
+    path = _ledger_file(session_id, ledger_dir=ledger_dir).with_suffix(".assistant.txt")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text or "", encoding="utf-8")
+    return path
+
+
+def load_assistant_text(session_id: str, ledger_dir: Path | None = None) -> str:
+    path = _ledger_file(session_id, ledger_dir=ledger_dir).with_suffix(".assistant.txt")
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def record_tool_event(

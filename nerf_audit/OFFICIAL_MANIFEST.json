@@ -2,20 +2,21 @@
   "schema": "nerfaudit_official_manifest.v1",
   "tool": "NERFAudit",
   "tool_version": "1.2.0",
-  "generated_utc": "2026-12-05T01:22:44Z",
-  "code_tree_sha256": "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23",
+  "generated_utc": "2026-12-05T07:41:54Z",
+  "code_tree_sha256": "0f07692683422a544523a57f4381cb7b257c773105d9d987cbf57bea6a3551af",
   "module_hashes": {
     "__init__.py": "ddd7743e345aec69c4e86d5cd8bb9f82bc6ca5ed87df93c544c43537de07ceeb",
     "audit.py": "7d88f5a96e7e15ba9fbfe93cc505ac348e93c71bb0c09d0a369cfac4d0a74489",
     "calibrate.py": "2716562b99db77c7ac974601a3d55e1cb094abc886ae3b579abca756ecad28f8",
-    "cli.py": "da2c28302fdbc25e5328ff12b9358c5421b69e51997270194f7fa4966d6d9db5",
+    "cli.py": "462ff089235d5122b187bfbf48d59f2b9ae0aae6dc9f779cda7cf2c4d118fb17",
     "community.py": "07b40ec53c8a7bb5bf6db5571bbb7bb935998aa4fde2df07a7088e04088dbb82",
     "covert_detectors.py": "336fb6ee94fc58fd93761c4639673f4cdecd9a3039d30f56f5d6a440ad34222d",
     "detectors.py": "94fc51adc3aa320ce940cc8999b2bb608d5f800edf0ac844806337e1fa292490",
     "direct_submit.py": "43cc1f10d8cdbe5dbd4e94e4ce42ad1c1c017859cefd41cc3b09ebfafa43ff3a",
     "eval_harness.py": "2d34f90494da193d607e6b8820eeb3f41d8d737567f0893e6b91c41a333883ec",
     "fork_crawler.py": "ed19fd71b086ff27459bed92b9ebc486d3101819501099adae5f052895e65839",
-    "guard.py": "3e8931384020a7e1dd7fb6b1bf5f99d1a35bdede962a4289ffae808fd374a7a7",
+    "guard.py": "a37ff99fc0c16fd0c85066de4e19c656474901073413a6a0a440666d10137bfe",
+    "hook_targets.py": "3f17f304a66bf08b9900f55ad90c86792d01cc3188f0d273884853cc9185f369",
     "indices.py": "339fc37ffc356e99371df4fb3d158987afe36bc1a81e0eb09d6d08eb00a2c433",
     "multiturn_harness.py": "c5fb0e88ff678a9ffe03a7b7261c0b0f83811de79cbc42d001811d37df1421da",
     "observatory.py": "c2142f600f39e7aaa3a31bacc32aa37f2196b1c1930afd2b8d411599615e657a",
@@ -25,6 +26,7 @@
     "reproduce_figures.py": "d93037d6b66f77735ad1721e5fcb952f84bbcfa20bc2bd15c9c7d18d14af9384",
     "runtime_probes.py": "b0f00db0108a893ba8373e734c1f8a87e3e872c4b8fb31ef97471c823f0a4a59",
     "scrubber.py": "51a20dbf284e2af7dd40aec4143dae1a8273daa04902c3b330ef2a5536e8c916",
+    "session_import.py": "bf057ea7922468eca63a64e101f189aa593f96b7d3cc503bd7d3a4e84f765c0f",
     "spend.py": "9bea4d31d4964b0360d7f3c1dda14290066601054dc35f7024369584984079e8"
   }
 }

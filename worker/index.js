@@ -18,10 +18,12 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23";
+  "0f07692683422a544523a57f4381cb7b257c773105d9d987cbf57bea6a3551af";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
+  // Previous v1.2.0 mainline hash, kept so packs built before the hook-installer modules still match.
+  "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23",
   // v1.2.0 c4c3ec6 official release hash (accepted for continuity across point releases)
   "0a1c6c6f8cf76bb328c76001d1842492bcd45c18eb7eac8b4081854d0ce80519",
 ]);
