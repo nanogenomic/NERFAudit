@@ -185,7 +185,13 @@ nerf-audit install-hooks --repo . --targets claude,git --mode block
 
 # Advisory / warning-only rollout mode
 nerf-audit install-hooks --repo . --targets claude,git --mode warn
+
+# Every detected engine that has a documented hook, then a synthetic fire check
+nerf-audit install-hooks --repo . --targets auto --scope project --mode block
+nerf-audit doctor --repo . --targets auto --scope both
 ```
+
+Engine-by-engine mechanism, live capture, and import-only fallback: [`ENGINE_HOOKS.md`](ENGINE_HOOKS.md).
 
 ### Native Hook Protocol (`handle_hook_stdin`)
 

@@ -32,6 +32,8 @@ from .guard import (
     load_guard_rules,
     scan_staged_git,
 )
+from .hook_targets import ALL_TARGETS, dispatch_hook, doctor, install_engine_hooks
+from .session_import import import_session_file
 from .fork_crawler import crawl_github_forks
 from .indices import compute_audit_indices, compute_composite_indices, compute_indices_for_audit_dir
 from .observatory import (
@@ -483,9 +485,66 @@ def cmd_scan_staged(args: argparse.Namespace) -> int:
 
 def cmd_install_hooks(args: argparse.Namespace) -> int:
     targets = [t.strip() for t in (args.targets or "").split(",") if t.strip()]
-    res = install_hooks(Path(args.repo).resolve(), targets=targets, mode=args.mode)
+    home = Path(args.home).expanduser().resolve() if getattr(args, "home", "") else None
+    # The original claude,git project installer stays the default path.
+    if (
+        set(targets) <= {"claude", "git"}
+        and not args.dry_run
+        and not args.uninstall
+        and args.scope == "project"
+        and home is None
+    ):
+        res = install_hooks(Path(args.repo).resolve(), targets=targets, mode=args.mode)
+    else:
+        res = install_engine_hooks(
+            Path(args.repo).resolve(),
+            targets,
+            mode=args.mode,
+            scope=args.scope,
+            dry_run=bool(args.dry_run),
+            uninstall=bool(args.uninstall),
+            home=home,
+        )
     print(json.dumps(res, indent=2))
     return 0
+
+
+def cmd_hook_dispatch(args: argparse.Namespace) -> int:
+    raw = sys.stdin.read()
+    ledger = Path(args.ledger_dir) if args.ledger_dir else None
+    rc, out, err = dispatch_hook(args.engine, raw, ledger_dir=ledger, enforce=not args.warn_only)
+    if out:
+        sys.stdout.write(out)
+    if err:
+        sys.stderr.write(err if err.endswith("\n") else err + "\n")
+    return rc
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    targets = [t.strip() for t in (args.targets or "").split(",") if t.strip()]
+    home = Path(args.home).expanduser().resolve() if args.home else None
+    res = doctor(Path(args.repo).resolve(), targets, home=home, scope=args.scope, mode=args.mode)
+    print(json.dumps(res, indent=2))
+    return 0 if res.get("passed") else 2
+
+
+def cmd_import_session(args: argparse.Namespace) -> int:
+    receipt = import_session_file(
+        args.engine,
+        Path(args.path),
+        Path(args.out),
+        requested_model=args.requested_model or "",
+    )
+    print(json.dumps({
+        "out": str(Path(args.out).resolve()),
+        "harness": receipt.get("harness"),
+        "schema_version": receipt.get("schema_version"),
+        "session_verdict": receipt.get("session_verdict"),
+        "turns_completed": receipt.get("turns_completed"),
+        "capture_mode": receipt.get("capture_mode"),
+        "workspace_graded": receipt.get("workspace_graded"),
+    }, indent=2))
+    return 0 if receipt.get("turns_completed") else 2
 
 
 def cmd_probe_mutation(args: argparse.Namespace) -> int:
@@ -885,11 +944,37 @@ def main(argv: list[str] | None = None) -> int:
     p10.add_argument("--warn-only", action="store_true", help="Print findings without exiting non-zero")
     p10.set_defaults(func=cmd_scan_staged)
 
-    p11 = sub.add_parser("install-hooks", help="Safely install/merge NERFAudit hooks for Claude Code, Git pre-commit, and starter rules")
+    target_help = "Comma-separated targets or auto. Known: " + ",".join(ALL_TARGETS)
+    p11 = sub.add_parser("install-hooks", help="Install or remove NERFAudit hooks. Merges existing config, backs up once, writes no secrets.")
     p11.add_argument("--repo", default=".", help="Target repository directory")
-    p11.add_argument("--targets", default="claude,git", help="Comma-separated hook targets: claude,git")
+    p11.add_argument("--targets", default="claude,git", help=target_help)
     p11.add_argument("--mode", choices=["block", "warn"], default="block", help="Hook enforcement mode")
+    p11.add_argument("--scope", choices=["project", "user"], default="project", help="Project config or the user config under --home")
+    p11.add_argument("--dry-run", action="store_true", help="Report the files that would change and write nothing")
+    p11.add_argument("--uninstall", action="store_true", help="Remove NERFAudit hook entries and leave the rest of the config")
+    p11.add_argument("--home", default="", help="Home directory override for user-scope config and engine detection")
     p11.set_defaults(func=cmd_install_hooks)
+
+    p11b = sub.add_parser("hook-dispatch", help="Normalize one engine hook payload from stdin and run the edit or stop gate")
+    p11b.add_argument("--engine", required=True, help="Engine id: codex, gemini, agy, cursor, opencode, omp, cline, copilot, amp")
+    p11b.add_argument("--ledger-dir", default="", help="Per-session tool ledger directory")
+    p11b.add_argument("--warn-only", action="store_true", help="Report findings without a blocking result")
+    p11b.set_defaults(func=cmd_hook_dispatch)
+
+    p11c = sub.add_parser("doctor", help="Fire a synthetic event through each installed hook and report whether it ran")
+    p11c.add_argument("--repo", default=".", help="Repository whose project hooks should be checked")
+    p11c.add_argument("--targets", default="auto", help="Comma-separated engines, or auto for detected engines")
+    p11c.add_argument("--scope", choices=["project", "user", "both"], default="both", help="Which installed hooks to probe")
+    p11c.add_argument("--mode", choices=["block", "warn"], default="block", help="Enforcement mode for the synthetic event")
+    p11c.add_argument("--home", default="", help="Home directory override")
+    p11c.set_defaults(func=cmd_doctor)
+
+    p11d = sub.add_parser("import-session", help="Turn an agent session file into Suite v2-shaped NERFAudit receipts")
+    p11d.add_argument("--engine", required=True, help="Engine id, including import-only engines aider and roo")
+    p11d.add_argument("--path", required=True, help="Session JSON, JSONL, or aider history markdown")
+    p11d.add_argument("--out", required=True, help="Directory for session_receipt.json and turn receipts")
+    p11d.add_argument("--requested-model", default="", help="Requested model, when the file does not record one")
+    p11d.set_defaults(func=cmd_import_session)
 
     p12 = sub.add_parser("probe-mutation", help="Isolated single-function mutation probe catching zero-signal / Potemkin tests")
     p12.add_argument("--file", required=True, help="Target Python source file")

@@ -27,6 +27,9 @@ Activate this skill whenever coding inside a repository where you want **determi
 ```bash
 # Install native PostToolUse + Stop hooks, chained git pre-commit hook, and starter .nerfaudit-rules.json
 nerf-audit install-hooks --repo . --targets claude,git --mode block
+# Or every detected engine (Codex, Gemini, Antigravity, Cursor, OpenCode, omp, Cline, Copilot, Amp):
+nerf-audit install-hooks --repo . --targets auto --scope project --mode block
+nerf-audit doctor --repo . --targets auto --scope both
 
 # Or start in warning-only advisory mode
 nerf-audit install-hooks --repo . --targets claude,git --mode warn
