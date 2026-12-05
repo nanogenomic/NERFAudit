@@ -968,6 +968,7 @@ function renderRegistry(){
   $('reg-status').textContent = int(reg.length) + ' listed' + (want ? ' · grader ' + want : '') + ' · ' + int(excludedN) + ' excluded';
   var note = clear($('reg-note'));
   note.appendChild(el('span', {text:'crawl: ' + int((DATA.fork_crawl || {}).forks_inspected) + ' forks inspected, ' + int((DATA.fork_crawl || {}).forks_opted_in) + ' opted in (verified + custom-harness)'}));
+  if ((DATA.fork_crawl || {}).stale) note.appendChild(el('span', {text:'crawl stale — fork listing failed, previous fork rows kept'}));
   note.appendChild(el('span', {text:'counters include custom-harness · excluded rows stay out of the independent aggregate'}));
   if (want) note.appendChild(el('span', {text:'grader filter ' + want + ' — these verdicts are not combined with any other grader'}));
   else if (DATA.llm_graders) note.appendChild(el('span', {text:'graders kept separate: ' + Object.keys(DATA.llm_graders).join(', ') || 'none recorded'}));

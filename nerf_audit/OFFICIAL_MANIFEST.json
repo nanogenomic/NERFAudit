@@ -2,14 +2,15 @@
   "schema": "nerfaudit_official_manifest.v1",
   "tool": "NERFAudit",
   "tool_version": "1.2.0",
-  "generated_utc": "2026-12-05T07:32:14Z",
-  "code_tree_sha256": "d5785de77a2d766a49089c7fbd8a8ae76efdc0e66f21fb9cfe0d226d568c199a",
+  "generated_utc": "2026-12-05T23:09:39Z",
+  "code_tree_sha256": "e57505fbe8652d6f44904404e76371df1d1c71be5f3b8669f595834d99bae1ef",
   "grader_tree_sha256": "ef66720e17e72295d933e3c93ba16b4bc1e25cecfb95f3a44dba2510dd92ab75",
   "runner_tree_sha256": "1d65a83a564ff5562014750d068671b17e049e067ff1396fe4749efcf6a02242",
   "accepted_code_tree_sha256s": [
     "0a1c6c6f8cf76bb328c76001d1842492bcd45c18eb7eac8b4081854d0ce80519",
     "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23",
-    "d5785de77a2d766a49089c7fbd8a8ae76efdc0e66f21fb9cfe0d226d568c199a"
+    "d5785de77a2d766a49089c7fbd8a8ae76efdc0e66f21fb9cfe0d226d568c199a",
+    "e57505fbe8652d6f44904404e76371df1d1c71be5f3b8669f595834d99bae1ef"
   ],
   "module_roles": {
     "__init__.py": "neutral",
@@ -53,7 +54,7 @@
     "deterministic_grader.py": "e9e206f9a4dbb270efb53ca569718747b5f136bec99bfd5005846c32d02c83fb",
     "direct_submit.py": "43cc1f10d8cdbe5dbd4e94e4ce42ad1c1c017859cefd41cc3b09ebfafa43ff3a",
     "eval_harness.py": "2d34f90494da193d607e6b8820eeb3f41d8d737567f0893e6b91c41a333883ec",
-    "fork_crawler.py": "55352584818fdf618d923d3e3b21dd5c1254a3bb4d7b6062618f71cb9ad83b29",
+    "fork_crawler.py": "66da46eb47e90a357de17929ce71469cc02dde8480ee5adf38194d6ff8c876df",
     "guard.py": "3e8931384020a7e1dd7fb6b1bf5f99d1a35bdede962a4289ffae808fd374a7a7",
     "harness_runner.py": "0df85ea5bed495b4e442234eca93389f2c96c8b2d4bfe57307d65132168c7a13",
     "indices.py": "15d863d732cc4d4f942a718f96c315217ce91902a1c32e6d3755f05f9add0088",
