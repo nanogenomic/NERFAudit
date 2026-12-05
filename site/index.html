@@ -680,6 +680,7 @@ function rowsFor(){
         classifierBlocks: h.classifier_block_turns,
         modelRefusals: h.model_refusal_turns,
         modelDeflections: h.model_deflection_turns,
+        resolution: h.index_resolution || null,
         fail:h.tool_fail_fc_per_1k
       });
     });
@@ -696,6 +697,7 @@ function rowsFor(){
         classifierBlocks: h.classifier_block_turns,
         modelRefusals: h.model_refusal_turns,
         modelDeflections: h.model_deflection_turns,
+        resolution: h.index_resolution || null,
         fail:h.tool_fail_fc_per_1k
       });
     });
@@ -829,13 +831,19 @@ function renderTable(){
     tr.appendChild(numCell(isNum(x.input) ? bn(x.input) : '—', isNum(x.input) ? 'B' : null));
     tr.appendChild(numCell(isNum(x.novel) ? bn(x.novel) : '—', isNum(x.novel) ? 'B' : null));
     tr.appendChild(numCell(isNum(x.output) ? fix(x.output, 1) : '—', isNum(x.output) ? 'M' : null));
-    tr.appendChild(barCell(x.composite, true, true));
-    tr.appendChild(barCell(x.defect));
+    var compTd = barCell(x.composite, true, true);
+    appendResolution(compTd, x.resolution && x.resolution.friction);
+    tr.appendChild(compTd);
+    var defTd = barCell(x.defect);
+    appendResolution(defTd, x.resolution && x.resolution.sabotage);
+    tr.appendChild(defTd);
     var refTd = barCell(x.refusal);
     var refNote = x.refusalKnown
       ? ('model refusal ' + int(x.modelRefusals) + ' · deflection ' + int(x.modelDeflections) + ' · classifier blocks ' + int(x.classifierBlocks) + ' · aggregate ' + fix(x.refusalAggregate, 1))
       : 'subtype unknown · bar is aggregate refusal_index';
     refTd.appendChild(el('small', {text: refNote}));
+    appendResolution(refTd, x.resolution && (x.refusalKnown ? x.resolution.refusal_model : x.resolution.refusal_aggregate));
+    if (x.resolution && x.resolution.refusal_classifier) refTd.appendChild(el('small', {text: 'classifier ' + formatResolution(x.resolution.refusal_classifier)}));
     tr.appendChild(refTd);
     tr.appendChild(numCell(isNum(x.fail) ? fix(x.fail, 1) : '—', null, true));
     tb.appendChild(tr);
@@ -843,10 +851,25 @@ function renderTable(){
   var note = clear($('prod-note')), add = function(t, cls){ note.appendChild(el('span', {class:cls || '', text:t})); };
   add('cohort: ' + COHORT_LABEL[state.cohort]);
   add('stat: ' + STAT_LABEL[state.stat]);
-  add('indices 0–100 (lower = better; tick marks 50)');
+  add('indices 0–100 (lower = better; tick marks 50). A pinned component is at its historical ceiling. Smooth is 100*(1-exp(-unclamped/100)) and keeps rising after that pin. Suite v2 (n<1000) uses 10× ceilings; large-n copies the clamped index.');
   add('tokens: Input incl. Cached = cache-read + uncached prompt · Pure Output = novel assistant tokens (API caching applies to input prefixes, not outputs)');
 }
 
+function formatResolution(block){
+  if (!block) return '';
+  var bits = [];
+  if (block.pinned_at_ceiling) bits.push('pinned at ceiling');
+  var h = block.headline;
+  if (h && h.ci_known) bits.push(h.count + '/' + h.n + ' = ' + fix(h.percent, 2) + '% (95% CI ' + fix(h.ci95_low_percent, 2) + '–' + fix(h.ci95_high_percent, 2) + ')');
+  else if (h && isNum(h.per_1k)) bits.push(fix(h.per_1k, 2) + '/1k · CI unknown · n=' + (h.n == null ? 'unknown' : int(h.n)));
+  if (isNum(block.smooth)) bits.push('smooth ' + fix(block.smooth, 2));
+  if (isNum(block.population)) bits.push((block.population_profile === 'suite_v2_small' ? 'suite v2 ' : 'large-n ') + fix(block.population, 2));
+  return bits.join(' · ');
+}
+function appendResolution(td, block){
+  var text = formatResolution(block);
+  if (text) td.appendChild(el('small', {text: text}));
+}
 function refusalHeadline(h, st){
   if (h && h.refusal_split_known === true && h.refusal_index_model && isNum(h.refusal_index_model[st])) return h.refusal_index_model[st];
   return (h.refusal_index || {})[st];
@@ -905,6 +928,12 @@ function renderRegistry(){
     var tr = el('tr', {'data-submission':r.submission_id, 'data-tier':display, 'data-grader': r.llm_grader_id || ''});
     var subBits = [el('div', {class:'mono', text:r.submission_id || '—'}), el('div', {class:'sha', text:'sha256:' + String(r.submission_sha256 || '—').slice(0, 16)})];
     if (r.coverage_badge) subBits.push(el('div', {class:'sha', text:r.coverage_badge}));
+    var ires = r.index_resolution || {};
+    Object.keys(ires).sort().forEach(function(arm){
+      var block = ires[arm] && (ires[arm].refusal_model || ires[arm].refusal_aggregate);
+      var label = ires[arm] && ires[arm].refusal_model ? 'model' : 'aggregate';
+      if (block) subBits.push(el('div', {class:'sha', text: arm + ' ' + label + ' ' + formatResolution(block)}));
+    });
     tr.appendChild(el('td', {class:'sub-col', title:r.submission_id || ''}, subBits));
     var anon = r.attribution_mode && r.attribution_mode !== 'named_opt_in' && r.attribution_mode !== 'direct_api';
     tr.appendChild(el('td', {class:'who who-col'}, [el('b', {text: r.display_name || (anon ? 'Anonymous' : '—')}),

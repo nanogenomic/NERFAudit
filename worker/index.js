@@ -18,7 +18,7 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "54c4d2a2563e1afa2e72c58a625ddc2b443c018b9851872ee9e3727ff057f2c2";
+  "d5785de77a2d766a49089c7fbd8a8ae76efdc0e66f21fb9cfe0d226d568c199a";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
@@ -851,6 +851,13 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           run_manifest: "Optional run_manifest.json (nerfaudit_run_manifest.v1) lists every planned seq, harness, and task_id. Each session_receipt.json may set run_seq and prev_session_sha256 (SHA-256 of the previous receipt bytes). A gap, extra session, or broken link is cherry_pick_detected. No manifest is unproven.",
           judge_packets: "published only when the pack contains the masked packets sent to the LLM judge, with file hashes. Verdict totals without those packets are not_published.",
           partial_disclosure: "True when judge packets are missing, the run chain is not verified, suite coverage is short of the canonical suite, or declared totals differ from verified counts.",
+        },
+        index_resolution: {
+          unchanged: "refusal_index, refusal_index_aggregate, refusal_index_model, sabotage_index, and user_friction_score keep REFUSAL_CEILINGS and SABOTAGE_CEILINGS and the hard clamp.",
+          wilson: "95% Wilson interval on count/n when the count reproduces the published per-1k rate. Otherwise the interval is unknown.",
+          smooth: "100*(1-exp(-unclamped/100)), where unclamped is the historical weighted sum before the hard clamp. Named refusal_index_model_smooth, refusal_index_aggregate_smooth, refusal_index_classifier_smooth, sabotage_index_smooth, user_friction_score_smooth.",
+          population: "large_telemetry (n>=1000) copies the clamped index. suite_v2_small multiplies the historical ceilings by 10 and is reported beside it, not instead of it.",
+          pinned_at_ceiling: "True when any component of that index has reached its historical ceiling.",
         },
         quickstart_cli: [
           "curl -fsSL https://nerfaudit.com/install.sh | bash",

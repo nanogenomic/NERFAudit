@@ -41,6 +41,7 @@ from .code_roles import (
     classify_changed_paths,
     grader_functions_changed,
 )
+from .indices import index_resolution_from_stored
 from .observatory import (
     OBSERVATORY_SCHEMA,
     WORK_DOMAIN_LABELS,
@@ -742,6 +743,20 @@ def evaluate_remote_fork(
     return results
 
 
+def _registry_index_resolution(data: dict[str, Any]) -> dict[str, Any]:
+    tel = data.get("telemetry") if isinstance(data.get("telemetry"), dict) else {}
+    by_h = tel.get("by_harness") if isinstance(tel.get("by_harness"), dict) else {}
+    ci_by = (tel.get("composite_indices") or {}).get("by_harness") if isinstance(tel.get("composite_indices"), dict) else {}
+    if not isinstance(ci_by, dict):
+        ci_by = {}
+    out: dict[str, Any] = {}
+    for name, hs in by_h.items():
+        if isinstance(hs, dict):
+            stored = ci_by.get(name) if isinstance(ci_by.get(name), dict) else {}
+            out[str(name)] = index_resolution_from_stored(hs, stored)
+    return out
+
+
 def crawl_github_forks(
     upstream: str = "nanogenomic/NERFAudit",
     *,
@@ -913,6 +928,7 @@ def crawl_github_forks(
             "coverage_badge": (data.get("coverage") or {}).get("badge") if isinstance(data.get("coverage"), dict) else None,
             "partial_disclosure": bool((data.get("coverage") or {}).get("partial_disclosure")) if isinstance(data.get("coverage"), dict) else None,
             "coverage": data.get("coverage") if isinstance(data.get("coverage"), dict) else None,
+            "index_resolution": _registry_index_resolution(data),
             "llm_grader_id": llm_public.get("grader_id") or "",
             "llm_grader": llm_public or None,
             "regrade": ver.get("regrade"),

@@ -27,7 +27,7 @@ from typing import Any
 
 from . import __version__
 from .community import export_anonymized_telemetry
-from .indices import compute_composite_indices
+from .indices import compute_composite_indices, index_resolution_from_stored
 from .privacy import scan_directory_for_leaks
 from .scrubber import scrub_trace_record
 
@@ -1385,6 +1385,7 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
         "classifier_block_turns": 0, "model_refusal_turns": 0, "model_deflection_turns": 0, "unknown_turns": 0,
         "tool_policy_block_turns": 0, "classifier_stop_turns": 0, "split_known": False,
         "uselessness_vw": [], "sabotage_vw": [], "refusal_vw": [], "refusal_model_vw": [],
+        "source_hs": None, "source_hci": None,
     })
     by_domain_orgs: Counter[str] = Counter()
     by_domain_turns: Counter[str] = Counter()
@@ -1446,6 +1447,12 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
                 model_idx = hs.get("refusal_index_model")
             if model_idx is not None:
                 b["refusal_model_vw"].append((float(model_idx), weight))
+            if b["orgs"] == 1:
+                b["source_hs"] = hs
+                b["source_hci"] = hci
+            else:
+                b["source_hs"] = None
+                b["source_hci"] = None
             for d in doms:
                 by_domain_harness[d][hname].append((u_idx, weight))
 
@@ -1477,6 +1484,7 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             "model_deflection_turns": b["model_deflection_turns"] if b["split_known"] else None,
             "refusal_subtype_unknown_turns": b["unknown_turns"] if b["split_known"] else None,
             "refusal_split_known": b["split_known"],
+            "index_resolution": index_resolution_from_stored(b["source_hs"], b["source_hci"]) if b["source_hs"] and b["source_hci"] else None,
         }
 
     domains_out: dict[str, Any] = {}

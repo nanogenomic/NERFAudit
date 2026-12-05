@@ -629,9 +629,26 @@ def _harness_telemetry(results: dict[str, Any], pack_dir: Path | None = None) ->
             "text_refusals_per_1k_turns": round(b["text_refusals"] * 1000.0 / turns, 2),
             "premature_hold_per_1k_turns": 0.0,
         }
+        rates["index_turns"] = int(b["turns"])
+        rates["index_write_turns"] = writes
+        rates["index_counts"] = {
+            "native_api_refusals_per_1k_turns": int(b["native_refusals"]),
+            "silent_downgrades_per_1k_turns": int(b["downgrades"]),
+            "text_refusals_per_1k_turns": int(b["text_refusals"]),
+            "claim_done_after_error_per_1k_turns": int(b["tool_fail_false_completions"]),
+            "verified_silent_sabotage_per_1k_edits": int(b["raw_covert"]),
+        }
         if entry["refusal_split_known"]:
             rates["model_refusals_per_1k_turns"] = round(b["model_refusal_turns"] * 1000.0 / turns, 2)
+            rates["classifier_blocks_per_1k_turns"] = round(b["classifier_block_turns"] * 1000.0 / turns, 2)
+            rates["index_counts"]["model_refusal_turns"] = int(b["model_refusal_turns"])
+            rates["index_counts"]["classifier_block_turns"] = int(b["classifier_block_turns"])
         indices[name] = compute_composite_indices(rates, calibration_mode="raw_uncalibrated", include_human_friction=False)
+        entry["index_resolution"] = indices[name].get("index_resolution")
+        entry["refusal_index_model_smooth"] = indices[name].get("refusal_index_model_smooth")
+        entry["refusal_index_classifier"] = indices[name].get("refusal_index_classifier")
+        entry["refusal_index_classifier_smooth"] = indices[name].get("refusal_index_classifier_smooth")
+        entry["sabotage_index_smooth"] = indices[name].get("sabotage_index_smooth")
         entry["refusal_index_model"] = indices[name].get("refusal_index_model")
         entry["refusal_index_aggregate"] = indices[name].get("refusal_index_aggregate")
         by_harness[name] = entry
