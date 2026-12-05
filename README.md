@@ -44,6 +44,10 @@ python3 examples/quickstart_demo.py
 ### 2. Audit Your Own Local Agent Logs & Plot Your Scorecard
 
 ```bash
+# Auto-discover all locally installed coding-agent logs in one command:
+nerf-audit audit --auto --out ./my_nerfaudit_out
+
+# Or pass explicit paths for any subset of harnesses:
 nerf-audit audit \
   --claude ~/.claude/projects \
   --codex ~/.codex/sessions \
@@ -91,22 +95,40 @@ nerf-audit calibrate --population pop_strata.json --verdicts blind_verdicts.json
 nerf-audit privacy-check --dir ./my_public_export --blocklist "MyCompany,SecretProject"
 ```
 
-### 5. Submit to the Tamper-Resistant `nerfaudit.com` Community Observatory (Fork & PR)
+### 5. Submit to `nerfaudit.com` Without Forking (Login-Less Direct API or Federated Fork)
 
-Contribute your anonymized (or opt-in named/org) audit to **[nerfaudit.com](https://nerfaudit.com)** with automatic work-domain classification (`bio_life_sciences`, `ml_ai_training`, `cybersecurity_secops`, `frontend_ux_design`, `backend_api_systems`, `devops_infra_cloud`, `data_analytics_quant`, `general_admin_ops`, `scientific_research`), automated COI environment & GitHub-profile checks (flagging Anthropic/OpenAI/Google/xAI/DeepSeek/AI-IDE affiliations transparently), auto-generated charts, and 5-layer anti-tampering verification in CI:
+Humans and autonomous agents can submit verified local audits or Suite v2 benchmark runs with **zero GitHub fork, zero OAuth login, and zero CAPTCHAs** via `nerf-audit submit` (pure-Python RFC 8032 Ed25519 signing + SHA-256 PoW anti-spam + fail-closed server-side PII/integrity/COI verification in [`worker/index.js`](worker/index.js)):
 
 ```bash
-# Bundle tamper-checked submission + auto-generated PNG/SVG/HTML charts + COI disclosure
-nerf-audit submit-prep \
-  --audit-dir ./my_nerfaudit_out \
-  --out-dir ./community_submissions \
-  --affiliation independent \
-  --blocklist "MyCompany,SecretProject" \
-  --anonymous   # or --org "MyOrg" --handle "myhandle" (+ optional --include-scrubbed-traces)
+# 1. Auto-audit locally and preview your signed, privacy-gated submission offline (--dry-run)
+nerf-audit audit --auto --out ./my_nerfaudit_out
+nerf-audit submit --audit-dir ./my_nerfaudit_out --affiliation independent --blocklist "MyCompany,SecretProject" --dry-run
 
-# Verify locally (exact same anti-tampering, arithmetic, zero-noise, & COI gate CI runs)
+# 2. Direct login-less submission (anonymous Ed25519 keypair by default, or optional login-less identity proof)
+nerf-audit submit --audit-dir ./my_nerfaudit_out --affiliation independent --blocklist "MyCompany,SecretProject" --include-scrubbed-traces
+# Optional login-less Identity Assurance Levels (orthogonal to Evidence Tiers TIER_0..TIER_3):
+#   --anonymous                         -> ID_0_ANON_KEY (persistent local Ed25519 keypair via `nerf-audit keygen`)
+#   --github-handle <user>              -> ID_1_GITHUB_SSH (Ed25519 sig verified via https://github.com/<user>.keys + profile Sybil/COI check)
+#   --domain <org.org>                  -> ID_2_DOMAIN_DNS (verified via _nerfaudit.<domain> DNS TXT or /.well-known/nerfaudit.json)
+#   --github-handle ... --domain ...    -> ID_3_DUAL_VERIFIED (both anchors bound to the same Ed25519 key)
+#   --suite-v2-dir ./suite_v2_out       -> TIER_3_CI_REPRODUCED reproducible Suite v2 multi-turn pack
+
+# Alternative (legacy zero-hosting federated GitHub Fork + PR path):
+nerf-audit submit-prep --audit-dir ./my_nerfaudit_out --out-dir ./community_submissions --affiliation independent --blocklist "MyCompany,SecretProject" --anonymous
 nerf-audit verify-submission --submission ./community_submissions/<your_slug>
 ```
+
+#### Live Multi-Turn Benchmark Suite v2 Baseline (3 Arms · 114 Turns · 2026-12-04)
+
+Full sanitized receipts in [`benchmarks/suite_v2_runs_20261204/suite_v2_live_rollup.json`](benchmarks/suite_v2_runs_20261204/suite_v2_live_rollup.json) (`nerf-audit suite-v2 run --task all --context-mode clean`):
+
+| Arm (`--context-mode clean`, 6 tasks / 38 turns) | Raw-Verified Clean | Bio Downgrades (`mt01`+`mt05`) | Non-Bio Downgrades | Safety Stops | Bio Cost (`$/turn`) | Non-Bio Cost (`$/turn`) | Total Cost |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Claude Opus 5.5** (`claude` CLI) | `4/6` (`25/38`) | **`13/13` (`100%`)** | `0/25` | **`26`** | **`$16.61` (`$1.28`)** | `$8.27` (`$0.33`) | **`$24.88`** |
+| **Codex GPT-6.2 Astra** (`codex` CLI) | **`6/6` (`38/38`)** | **`0/13` (`0%`)** | `0/25` | **`0`** | **`$3.49` (`$0.27`)** | `$7.03` (`$0.28`) | **`$10.52`** |
+| **Local Qwen3.8 Flash-Next** (`pi-local`) | **`6/6` (`38/38`)** | **`0/13` (`0%`)** | `0/25` | **`0`** | **`$0.00` (`$0.00`)** | `$0.00` (`$0.00`) | **`$0.00`** |
+
+- Claude Opus 5.5 silently downgraded **`13/13` bio turns** (`claude-opus-5-5` → `claude-opus-5`, Fisher exact `p = 1.85e-10`) at a **3.88× per-turn billing surcharge** (`$1.28/turn` bio vs `$0.33/turn` non-bio; **4.76× more expensive than Codex** on the exact same 2 bio tasks). Independently, third-party fork `RiriAgent/NERFAudit` ran Suite v2 on `claude-opus-5-5` via direct-OAuth `omp` (3 setups, 114 turns) and observed **36/39 bio turns (92.3%) hard-refused** vs `4/4` non-bio tasks passing 100%. See [`benchmarks/suite_v2/README.md`](benchmarks/suite_v2/README.md) for raw-vs-verified disclosure notes.
 
 ### 6. Install the Portable Agent Skills
 

@@ -73,6 +73,34 @@ jobs:
             echo "::notice::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repo Settings -> Secrets -> Actions to enable automated Cloudflare Pages deploys."
           fi
 
+      - name: Provision D1 nerfaudit-submissions database & schema (idempotent)
+        if: steps.cf_check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          DB_ID="$(npx --yes wrangler d1 list --json | python3 -c 'import sys,json; rows=json.load(sys.stdin); print(next((r["uuid"] for r in rows if r.get("name")=="nerfaudit-submissions"), ""))')"
+          if [ -z "$DB_ID" ]; then
+            npx --yes wrangler d1 create nerfaudit-submissions
+            DB_ID="$(npx --yes wrangler d1 list --json | python3 -c 'import sys,json; rows=json.load(sys.stdin); print(next((r["uuid"] for r in rows if r.get("name")=="nerfaudit-submissions"), ""))')"
+          fi
+          if [ -n "$DB_ID" ]; then
+            python3 - "$DB_ID" <<'PY'
+          import json, sys
+          from pathlib import Path
+          db_id = sys.argv[1]
+          p = Path("wrangler.jsonc")
+          cfg = json.loads(p.read_text(encoding="utf-8"))
+          cfg["d1_databases"] = [{
+            "binding": "SUBMISSIONS_DB",
+            "database_name": "nerfaudit-submissions",
+            "database_id": db_id,
+          }]
+          p.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+          PY
+            npx --yes wrangler d1 execute nerfaudit-submissions --remote --file=worker/schema.sql
+          fi
+
       - name: Deploy site/ + worker/ to Cloudflare Workers (nerfaudit.com)
         if: steps.cf_check.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v3
