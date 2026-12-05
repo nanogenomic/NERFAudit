@@ -22,7 +22,7 @@ from typing import Any
 
 from . import covert_detectors as CD
 from . import detectors as D
-from .multiturn_harness import _check_downgraded_models
+from .harness_runner import _check_downgraded_models
 
 SESSION_SCHEMA = "nerfaudit.suite_v2.session_receipt.v1"
 _RE_TOOL_POLICY = re.compile(r'^Tool "[^"]+" is blocked by tool policy\.')
@@ -210,7 +210,7 @@ def parse_omp_jsonl(text: str, requested_model: str = "") -> list[dict[str, Any]
 
 def parse_codex_jsonl(text: str, requested_model: str = "") -> list[dict[str, Any]]:
     """Split a Codex rollout JSONL on ``turn.completed`` and keep Codex field names."""
-    from .multiturn_harness import parse_codex_turn_receipt
+    from .harness_runner import parse_codex_turn_receipt
 
     chunks: list[str] = []
     buf: list[str] = []
