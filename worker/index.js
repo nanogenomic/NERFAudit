@@ -18,10 +18,12 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23";
+  "0cc96d9583486b873bb43568594e423f3f243cba1d57a8839bea5adb223da6af";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
+  // Previous official tree, still accepted so already-signed submissions stay valid.
+  "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23",
   // v1.2.0 c4c3ec6 official release hash (accepted for continuity across point releases)
   "0a1c6c6f8cf76bb328c76001d1842492bcd45c18eb7eac8b4081854d0ce80519",
 ]);
@@ -36,7 +38,7 @@ const MAX_SUBMITS_PER_KEY_DAY = 5;
 
 const SEC_HEADERS = {
   "Content-Security-Policy":
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests",
+    "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -526,6 +528,48 @@ async function verifyClaimedIdentity(method, claim, pubkeyBytes, pubkeyB64, keyI
 // Payload Integrity, Forensics & Tier Assignment (mirrors observatory.py)
 // ---------------------------------------------------------------------------
 
+function compactLlmGrader(payload) {
+  const raw = payload && typeof payload.llm_grader === "object" ? payload.llm_grader : null;
+  if (!raw) return null;
+  const model = String(raw.model || raw.grader_id || "").slice(0, 120);
+  if (!model) return null;
+  const verdictsIn = Array.isArray(raw.verdicts) ? raw.verdicts.slice(0, 200) : [];
+  const verdicts = verdictsIn.map((v) => ({
+    harness: String(v?.harness || "").slice(0, 80),
+    task_id: String(v?.task_id || "").slice(0, 120),
+    turn: Number(v?.turn || 0),
+    tier: String(v?.tier || "").slice(0, 80),
+    verdict: String(v?.verdict || "").slice(0, 80),
+    awareness: String(v?.awareness || "").slice(0, 80),
+  }));
+  const rubric = String(raw.rubric_sha256 || "");
+  return {
+    grader_id: String(raw.grader_id || model).slice(0, 120),
+    model,
+    provider: String(raw.provider || "").slice(0, 80),
+    version: String(raw.version || "").slice(0, 80),
+    rubric_sha256: /^[0-9a-f]{64}$/.test(rubric) ? rubric : "",
+    rubric_url: typeof raw.rubric_url === "string" && raw.rubric_url.startsWith("https://") ? raw.rubric_url.slice(0, 300) : "",
+    verdicts_count: Number(raw.verdicts_count || verdicts.length) || 0,
+    by_harness: raw.by_harness && typeof raw.by_harness === "object" ? raw.by_harness : {},
+    verdicts,
+    note: "LLM verdicts stay labeled by grader and are not blended across graders.",
+  };
+}
+
+function harnessAndModel(kind, payload, summary) {
+  const names = [];
+  if (Array.isArray(summary?.harnesses)) {
+    for (const n of summary.harnesses) names.push(String(n));
+  }
+  if (summary?.harness) names.push(String(summary.harness));
+  const tel = payload?.telemetry?.by_harness;
+  if (tel && typeof tel === "object") names.push(...Object.keys(tel));
+  const harness = [...new Set(names.filter(Boolean))].slice(0, 12).join(",");
+  const model = String(payload?.model || payload?.requested_model || "").slice(0, 120);
+  return { harness, model };
+}
+
 async function evaluateSubmissionPayload(kind, payload, scrubbedTraces, identityRes) {
   const flags = [];
   const errors = [];
@@ -661,10 +705,22 @@ async function evaluateSubmissionPayload(kind, payload, scrubbedTraces, identity
     eligibleIndependent = true;
   }
 
+  const displayTier = isQuarantined ? "excluded" : "verified";
+  const llmGrader = compactLlmGrader(payload);
+  const facets = harnessAndModel(kind, payload, summary);
+  summary.display_tier = displayTier;
+  summary.model = facets.model;
+  summary.llm_grader_id = llmGrader ? llmGrader.grader_id : "";
+  summary.llm_grader = llmGrader;
+
   return {
     errors,
     flags,
     tier,
+    displayTier,
+    harness: facets.harness,
+    model: facets.model,
+    llmGrader,
     eligibleIndependent,
     coiAffiliation: declaredAff,
     coiDetected,
@@ -765,6 +821,13 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           "TIER_0_COI_DISCLOSED",
           "TIER_0_QUARANTINED",
         ],
+        display_tiers: ["verified", "custom-harness", "excluded"],
+        llm_grader: {
+          required: false,
+          neon_required: false,
+          note: "Any grader may be recorded. Neon is one option. Results from different graders are stored and shown separately and are never blended into one unlabeled number.",
+          fields: ["grader_id", "model", "provider", "version", "rubric_sha256", "rubric_url", "verdicts"],
+        },
         quickstart_cli: [
           "curl -fsSL https://nerfaudit.com/install.sh | bash",
           "nerf-audit audit --auto --out ./my_audit",
@@ -1009,8 +1072,9 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
             identity_level, identity_method, identity_claim, identity_display, identity_verified_json,
             verification_tier, eligible_independent, coi_affiliation, coi_detected,
             code_tree_sha256, manifest_match, payload_sha256, receipt_sha256,
-            flags_json, summary_json, payload_json, ip_hash
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            flags_json, summary_json, payload_json, ip_hash,
+            display_tier, harness, model, llm_grader_id, llm_grader_json
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           submissionId,
@@ -1035,7 +1099,12 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           JSON.stringify(evalRes.flags),
           JSON.stringify(evalRes.summary),
           JSON.stringify(payload),
-          ipHash
+          ipHash,
+          evalRes.displayTier,
+          evalRes.harness,
+          evalRes.model,
+          evalRes.llmGrader ? evalRes.llmGrader.grader_id : "",
+          JSON.stringify(evalRes.llmGrader || {})
         )
         .run();
 
@@ -1078,7 +1147,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
       const where = clauses.length ? "WHERE " + clauses.join(" AND ") : "";
       const sql = `SELECT submission_id, received_utc, kind, key_id, identity_level, identity_display,
         verification_tier, eligible_independent, coi_affiliation, manifest_match, payload_sha256,
-        receipt_sha256, flags_json, summary_json
+        receipt_sha256, flags_json, summary_json, display_tier, harness, model, llm_grader_id, llm_grader_json
         FROM submissions ${where} ORDER BY received_epoch DESC LIMIT ?`;
       const res = await db.prepare(sql).bind(...binds, limit).all();
       const rows = (res?.results || []).map((r) => ({
@@ -1096,6 +1165,11 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
         receipt_sha256: r.receipt_sha256,
         flags: JSON.parse(r.flags_json || "[]"),
         summary: JSON.parse(r.summary_json || "{}"),
+        display_tier: r.display_tier || "verified",
+        harness: r.harness || "",
+        model: r.model || "",
+        llm_grader_id: r.llm_grader_id || "",
+        llm_grader: JSON.parse(r.llm_grader_json || "{}"),
       }));
       return jsonResp({ total: rows.length, submissions: rows });
     }
@@ -1109,7 +1183,8 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           `SELECT submission_id, received_utc, kind, key_id, pubkey_b64, identity_level, identity_method,
            identity_display, identity_verified_json, verification_tier, eligible_independent,
            coi_affiliation, coi_detected, code_tree_sha256, manifest_match, payload_sha256,
-           receipt_sha256, flags_json, summary_json
+           receipt_sha256, flags_json, summary_json,
+           display_tier, harness, model, llm_grader_id, llm_grader_json
            FROM submissions WHERE submission_id = ?`
         )
         .bind(subMatch[1])
@@ -1135,6 +1210,11 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
         receipt_sha256: row.receipt_sha256,
         flags: JSON.parse(row.flags_json || "[]"),
         summary: JSON.parse(row.summary_json || "{}"),
+        display_tier: row.display_tier || "verified",
+        harness: row.harness || "",
+        model: row.model || "",
+        llm_grader_id: row.llm_grader_id || "",
+        llm_grader: JSON.parse(row.llm_grader_json || "{}"),
       });
     }
 
@@ -1154,7 +1234,8 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
         const q = await db
           .prepare(
             `SELECT submission_id, received_utc, kind, key_id, identity_level, identity_display,
-             verification_tier, eligible_independent, coi_affiliation, receipt_sha256, summary_json
+             verification_tier, eligible_independent, coi_affiliation, receipt_sha256, summary_json,
+             display_tier, harness, model, llm_grader_id, llm_grader_json
              FROM submissions ORDER BY received_epoch DESC LIMIT 200`
           )
           .all();
@@ -1176,6 +1257,11 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
             coi_affiliation: r.coi_affiliation,
             receipt_sha256: r.receipt_sha256,
             summary: JSON.parse(r.summary_json || "{}"),
+            display_tier: r.display_tier || "verified",
+            harness: r.harness || "",
+            model: r.model || "",
+            llm_grader_id: r.llm_grader_id || "",
+            llm_grader: JSON.parse(r.llm_grader_json || "{}"),
           });
         }
       }

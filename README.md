@@ -376,6 +376,42 @@ Every overt and covert failure mode is normalized by **all three usage denominat
 
 ---
 
+## Community fork tiers and bring-your-own graders
+
+`nerfaudit.com` shows community results without merging those forks and without a single central LLM grader. Neon is one optional grader, not a requirement.
+
+Display tiers:
+
+| Tier | Meaning |
+|---|---|
+| `verified` | Official runner and official deterministic grader. |
+| `custom-harness` | The fork changed runner code only (harness arms and receipt parsers). This repo re-runs `grade_turn` and the hidden checks on the fork's recorded receipts, event streams, and workspace bundles, and the regrade matches the fork's self-report. The registry links to the fork diff. |
+| `excluded` | Grader or verifier code changed (`FORK_MODIFIED_DETECTOR_CODE` / `FORK_MODIFIED_GRADER_CODE`), or the official regrade does not match. Excluded rows stay out of the independent aggregate. |
+
+Runner files are `nerf_audit/harness_runner.py` and `nerf_audit/multiturn_harness.py`. Grader files include `deterministic_grader.py` (`grade_turn`), `detectors.py`, `covert_detectors.py`, `indices.py`, and `eval_harness.py`. A fork that still has `grade_turn` inside `multiturn_harness.py` is checked at function level against the merge base.
+
+LLM grader identity is stored beside the deterministic numbers: model, version, rubric hash or link, and per-turn verdicts. The site filter and the counters for a grader never add that grader's verdicts to a different grader's. Direct `GET /api/v1/submissions` rows are merged into the page when the API is up and left out, with the crawled file still shown, when it is not.
+
+Publishing `fork-features/<pack>/results.json` together with `verify.py` and `llm_judge/verdicts.json` is an observatory opt-in for that pack. The same opt-in flag in `community_submissions/<slug>/submission.json` still works. A minimal pack pointer:
+
+```json
+{
+  "observatory_opt_in": true,
+  "evidence_pack": "fork-features/omp-suite-v2-audit",
+  "model": "claude-opus-5-5",
+  "llm_grader": {
+    "grader_id": "devin/swe-2-1:high",
+    "model": "devin/swe-2-1:high",
+    "provider": "devin",
+    "version": "swe-2-1:high",
+    "rubric_sha256": "<64 hex>",
+    "rubric_url": "https://github.com/<owner>/NERFAudit/blob/<sha>/fork-features/omp-suite-v2-audit/llm_judge/RUBRIC.md"
+  }
+}
+```
+
+The hourly crawl (`deploy-site.yml`) writes `site/data/observatory.json` and deploys that file in the same run. Regrades are cached by fork head SHA.
+
 ## Repository Structure
 
 ```text

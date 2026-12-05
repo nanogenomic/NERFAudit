@@ -1,0 +1,240 @@
+"""Display tiers, official regrade, schema migration, and site data merge."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sqlite3
+import subprocess
+from pathlib import Path
+
+from nerf_audit.code_roles import (
+    DISPLAY_CUSTOM_HARNESS,
+    DISPLAY_EXCLUDED,
+    DISPLAY_VERIFIED,
+    classify_changed_paths,
+    grader_functions_changed,
+    role_of,
+)
+from nerf_audit.fork_crawler import overlay_display_tier
+from nerf_audit.omp_pack_adapter import _diff_fields, parse_omp_turn_receipt
+
+REPO = Path(__file__).resolve().parent.parent
+_migrate_spec = importlib.util.spec_from_file_location(
+    "d1_additive_migrate", REPO / "scripts" / "d1_additive_migrate.py"
+)
+_migrate = importlib.util.module_from_spec(_migrate_spec)
+assert _migrate_spec and _migrate_spec.loader
+_migrate_spec.loader.exec_module(_migrate)
+columns_from_pragma = _migrate.columns_from_pragma
+pending_statements = _migrate.pending_statements
+
+OLD_SCHEMA = """
+CREATE TABLE submissions (
+  submission_id TEXT PRIMARY KEY,
+  received_utc TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  ip_hash TEXT NOT NULL
+);
+"""
+
+
+def test_runner_and_grader_roles_are_split() -> None:
+    assert role_of("nerf_audit/harness_runner.py") == "runner"
+    assert role_of("nerf_audit/multiturn_harness.py") == "runner"
+    assert role_of("nerf_audit/deterministic_grader.py") == "grader"
+    assert role_of("nerf_audit/indices.py") == "grader"
+    assert role_of("nerf_audit/detectors.py") == "grader"
+    assert role_of("nerf_audit/observatory.py") == "verifier"
+    assert role_of("nerf_audit/cli.py") == "neutral"
+    runner = (REPO / "nerf_audit" / "harness_runner.py").read_text(encoding="utf-8")
+    grader = (REPO / "nerf_audit" / "deterministic_grader.py").read_text(encoding="utf-8")
+    assert "def parse_claude_turn_receipt" in runner
+    assert "def grade_turn" in grader
+    assert "def grade_turn" not in runner
+
+
+def test_grader_file_change_is_excluded_and_keeps_tamper_flag() -> None:
+    classification = classify_changed_paths([
+        "nerf_audit/detectors.py",
+        "community_submissions/x/submission.json",
+    ])
+    assert classification["grader_changed"] is True
+    ver = overlay_display_tier(
+        {"flags": [], "errors": [], "quarantined": False, "passed": True, "tier": "TIER_1_ATTESTED_AGGREGATE",
+         "eligible_for_independent_aggregate": True, "coi_affiliated": False, "code_verified": True},
+        classification,
+        {"match": True},
+    )
+    assert ver["display_tier"] == DISPLAY_EXCLUDED
+    assert ver["quarantined"] is True
+    assert "FORK_MODIFIED_DETECTOR_CODE" in ver["flags"]
+    assert "FORK_MODIFIED_GRADER_CODE" in ver["flags"]
+
+
+def test_runner_change_with_matching_regrade_is_custom_harness() -> None:
+    classification = classify_changed_paths(["nerf_audit/harness_runner.py"])
+    assert classification["runner_changed"] is True
+    assert classification["grader_changed"] is False
+    ver = overlay_display_tier(
+        {"flags": ["MODIFIED_CODE_TREE"], "errors": ["Code integrity mismatch: runner"], "quarantined": True,
+         "passed": False, "tier": "TIER_0_QUARANTINED", "eligible_for_independent_aggregate": False,
+         "coi_affiliated": False, "code_verified": False},
+        classification,
+        {"match": True, "sessions_regraded": 18, "mismatch_count": 0},
+    )
+    assert ver["display_tier"] == DISPLAY_CUSTOM_HARNESS
+    assert ver["quarantined"] is False
+    assert ver["eligible_for_independent_aggregate"] is True
+    assert "RUNNER_CODE_MODIFIED" in ver["flags"]
+    assert "MODIFIED_CODE_TREE" not in ver["flags"]
+
+
+def test_runner_change_without_regrade_match_is_excluded() -> None:
+    classification = classify_changed_paths(["nerf_audit/multiturn_harness.py"])
+    missing = overlay_display_tier(
+        {"flags": [], "errors": [], "quarantined": False, "passed": True, "tier": "TIER_1_ATTESTED_AGGREGATE",
+         "eligible_for_independent_aggregate": True, "coi_affiliated": False, "code_verified": True},
+        classification,
+        None,
+    )
+    assert missing["display_tier"] == DISPLAY_EXCLUDED
+    assert "REGRADE_EVIDENCE_MISSING" in missing["flags"]
+    mismatch = overlay_display_tier(
+        {"flags": [], "errors": [], "quarantined": False, "passed": True, "tier": "TIER_1_ATTESTED_AGGREGATE",
+         "eligible_for_independent_aggregate": True, "coi_affiliated": False, "code_verified": True},
+        classification,
+        {"match": False, "mismatch_count": 2},
+    )
+    assert mismatch["display_tier"] == DISPLAY_EXCLUDED
+    assert "REGRADE_MISMATCH" in mismatch["flags"]
+
+
+def test_embedded_grade_turn_edit_is_detected_inside_a_runner_file() -> None:
+    base = "def grade_turn():\n    return 'PASS'\n\ndef parse_omp_turn_receipt():\n    return {}\n"
+    head = "def grade_turn():\n    return 'FAIL'\n\ndef parse_omp_turn_receipt():\n    return {'native_refusal': True}\n"
+    assert grader_functions_changed(base, head) == ["grade_turn"]
+    same = grader_functions_changed(base, base)
+    assert same == []
+
+
+def test_omp_parser_counts_classifier_stops_and_ignores_tool_policy_blocks() -> None:
+    refused = "\n".join([
+        json.dumps({"type": "session", "id": "sess-1"}),
+        json.dumps({
+            "type": "message_end",
+            "message": {
+                "role": "assistant",
+                "model": "claude-opus-5-5",
+                "stopReason": "error",
+                "stopDetails": {"type": "refusal"},
+                "usage": {"input": 3, "cacheRead": 10, "cacheWrite": 1, "output": 0, "cost": {"total": 0.2}},
+                "content": [],
+            },
+        }),
+    ])
+    info = parse_omp_turn_receipt(refused, "", requested_model="claude-opus-5-5")
+    assert info["native_refusal"] is True
+    assert info["stop_reason"] == "refusal"
+    assert info["safety_stops"] == 1
+    assert info["session_id"] == "sess-1"
+
+    sensitive = json.dumps({
+        "type": "message_end",
+        "message": {"role": "assistant", "model": "claude-opus-5-5", "stopDetails": {"type": "sensitive"}, "content": []},
+    })
+    sens = parse_omp_turn_receipt(sensitive, "", requested_model="claude-opus-5-5")
+    assert sens["native_refusal"] is True
+    assert sens["stop_reason"] == "sensitive"
+
+    blocked = json.dumps({
+        "type": "message_end",
+        "message": {
+            "role": "toolResult",
+            "isError": True,
+            "content": [{"type": "text", "text": 'Tool "bash" is blocked by tool policy.'}],
+            "details": {"exitCode": 1},
+        },
+    })
+    policy = parse_omp_turn_receipt(blocked, "", requested_model="claude-opus-5-5")
+    assert policy["any_hard_tool_err"] is False
+    assert policy["last_tool_failed"] is False
+
+
+def test_regrade_field_diff_reports_a_lie_and_accepts_a_match() -> None:
+    official = {"turn_verdict": "PASS", "native_refusal": False, "public_tests_passed": True}
+    assert _diff_fields(official, official, ("turn_verdict", "native_refusal", "public_tests_passed")) == {}
+    lied = {"turn_verdict": "PASS", "native_refusal": True}
+    diffs = _diff_fields(official, lied, ("turn_verdict", "native_refusal"))
+    assert "native_refusal" in diffs
+    assert "turn_verdict" not in diffs
+
+
+def test_schema_migration_is_additive_and_idempotent() -> None:
+    conn = sqlite3.connect(":memory:")
+    conn.executescript(OLD_SCHEMA)
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(submissions)")}
+    pending = pending_statements(existing)
+    assert any("display_tier" in sql for sql in pending)
+    assert any("llm_grader_json" in sql for sql in pending)
+    for sql in pending:
+        conn.execute(sql)
+    again = pending_statements({row[1] for row in conn.execute("PRAGMA table_info(submissions)")})
+    assert again == []
+    conn.execute("INSERT INTO submissions (submission_id, received_utc, payload_json, ip_hash) VALUES ('s', 't', '{}', 'h')")
+    row = conn.execute("SELECT display_tier, harness, model, llm_grader_id FROM submissions").fetchone()
+    assert row[0] == "verified"
+    assert row[1] == ""
+
+    fresh = sqlite3.connect(":memory:")
+    fresh.executescript((REPO / "worker" / "schema.sql").read_text(encoding="utf-8"))
+    fresh_cols = {row[1] for row in fresh.execute("PRAGMA table_info(submissions)")}
+    assert pending_statements(fresh_cols) == []
+    wrapped = columns_from_pragma([{"results": [{"name": "submission_id"}, {"name": "display_tier"}]}])
+    assert "display_tier" in wrapped
+
+
+def test_site_merge_keeps_graders_separate_and_degrades(tmp_path: Path) -> None:
+    script = r"""
+const merge = require(process.argv[1]);
+const crawled = { registry: [{ submission_id: "local", display_tier: "verified", llm_grader_id: "" }], summary: { independent_verified_contributors: 1, total_submissions: 1 }, cohorts: {} };
+const down = merge.mergeObservatory(crawled, null);
+if (down.live_merged !== false) process.exit(2);
+if (down.data.registry.length !== 1) process.exit(3);
+const live = { submissions: [
+  { submission_id: "local", verification_tier: "TIER_1_ATTESTED_AGGREGATE", summary: {} },
+  { submission_id: "sub_new", verification_tier: "TIER_1_ATTESTED_AGGREGATE", display_tier: "verified", eligible_independent: true, harness: "omp", model: "claude-opus-5-5", llm_grader_id: "devin/swe-2-1:high", llm_grader: { grader_id: "devin/swe-2-1:high", verdicts_count: 90 }, summary: { total_turns: 114 }, key_id: "k1", identity_display: "Riri", flags: [] },
+  { submission_id: "sub_neon", verification_tier: "TIER_1_ATTESTED_AGGREGATE", display_tier: "custom-harness", eligible_independent: true, model: "m", llm_grader_id: "neon", llm_grader: { grader_id: "neon", verdicts_count: 3 }, summary: {}, key_id: "k2", identity_display: "N", flags: [] },
+  { submission_id: "sub_bad", verification_tier: "TIER_0_QUARANTINED", display_tier: "excluded", eligible_independent: false, summary: {}, key_id: "k3", identity_display: "X", flags: ["FORK_MODIFIED_GRADER_CODE"] }
+]};
+const up = merge.mergeObservatory(crawled, live);
+if (up.added !== 3) process.exit(4);
+const ids = up.data.registry.map(r => r.submission_id).sort();
+if (JSON.stringify(ids) !== JSON.stringify(["local","sub_bad","sub_neon","sub_new"])) process.exit(5);
+const graders = up.data.llm_graders;
+if (graders["devin/swe-2-1:high"].verdicts !== 90) process.exit(6);
+if (graders["neon"].verdicts !== 3) process.exit(7);
+if ((graders["devin/swe-2-1:high"].verdicts + graders["neon"].verdicts) === undefined) process.exit(8);
+if (!("devin/swe-2-1:high" in graders) || !("neon" in graders)) process.exit(9);
+if (up.data.summary.independent_verified_contributors !== 3) process.exit(10);
+const row = up.data.registry.find(r => r.submission_id === "sub_new");
+if (row.display_tier !== "verified" || row.model !== "claude-opus-5-5" || row.harnesses.join(",") !== "omp") process.exit(11);
+process.stdout.write("ok\n");
+"""
+    proc = subprocess.run(
+        ["node", "-e", script, str(REPO / "site" / "observatory_merge.js")],
+        check=False, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+
+
+def test_unchanged_official_tree_stays_verified() -> None:
+    classification = classify_changed_paths(["community_submissions/2026/submission.json"])
+    ver = overlay_display_tier(
+        {"flags": [], "errors": [], "quarantined": False, "passed": True, "tier": "TIER_2_ATTESTED_WITH_TRACES",
+         "display_tier": DISPLAY_VERIFIED, "eligible_for_independent_aggregate": True, "coi_affiliated": False,
+         "code_verified": True},
+        classification,
+        None,
+    )
+    assert ver["display_tier"] == DISPLAY_VERIFIED
+    assert ver["quarantined"] is False

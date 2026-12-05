@@ -170,11 +170,23 @@ Every submission PR is automatically verified in GitHub Actions (`.github/workfl
 5. **Sybil-Resistant Org Median Aggregation:** One verified entity = max 1 org vote. `nerfaudit.com` reports **org-level median + IQR (`p25–p75`)** and `log1p`-capped weighted means alongside pooled totals — immune to single-submitter outlier stuffing.
 
 ### Verification Tiers
-- **`TIER_3_CI_REPRODUCED`:** Executed independently inside GitHub Actions (`nerf-audit eval` live sandbox or reproducible open-source `scan-git`).
+- **`TIER_3_CI_REPRODUCED`:** Executed independently inside GitHub Actions (`nerf-audit eval` live sandbox or reproducible open-source `scan-git`) on unmodified official runner and grader code.
 - **`TIER_2_ATTESTED_WITH_TRACES`:** Verified official code hash + clean forensics + independent + fail-closed scrubbed sample traces attached (`--include-scrubbed-traces`).
 - **`TIER_1_ATTESTED_AGGREGATE`:** Verified official code hash + clean forensics + independent + aggregate telemetry only.
 - **`TIER_0_COI_DISCLOSED`:** Verified official code hash + clean forensics + transparently disclosed AI-lab/vendor affiliation (separate COI tab).
-- **`TIER_0_QUARANTINED`:** Tampered hash, modified code, zero-noise/synthetic anomaly, undisclosed COI mismatch, or Sybil account (excluded from Independent Aggregate; listed transparently in the Audit Log).
+- **`TIER_0_QUARANTINED`:** Tampered hash, modified grader/verifier code, regrade mismatch, zero-noise/synthetic anomaly, undisclosed COI mismatch, or Sybil account (excluded from the independent aggregate).
+
+### Display tiers (`verified`, `custom-harness`, `excluded`)
+
+These are what `nerfaudit.com` shows. They replace the old rule that any edit under `nerf_audit/` was quarantined.
+
+- **`verified`:** official runner and official deterministic grader.
+- **`custom-harness`:** runner code changed (harness arms, receipt parsers). The crawler re-runs the official `grade_turn` and hidden checks on the fork's recorded evidence and the regrade matches. The row links to the fork diff. Counted with verified orgs and opt-in forks.
+- **`excluded`:** grader or scoring code changed, verifier code changed, or the regrade does not match. Tamper flags such as `FORK_MODIFIED_DETECTOR_CODE` are still recorded.
+
+Forks may ship any LLM grader. Record `llm_grader.model`, `version`, a rubric hash or URL, and per-turn verdicts. Neon is one option. The site never adds two graders into one unlabeled total.
+
+A published pack at `fork-features/<name>/` with `results.json`, `verify.py`, and `llm_judge/verdicts.json` is an opt-in. Alternatively add `community_submissions/<slug>/submission.json` with `"observatory_opt_in": true` and `"evidence_pack": "fork-features/<name>"`.
 
 ### One-Command Submission Workflow (or use `skills/nerf-audit-submit/SKILL.md`)
 

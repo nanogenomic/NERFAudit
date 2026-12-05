@@ -1,20 +1,22 @@
-"""Zero-hosting federated GitHub fork crawler & security verifier for nerfaudit.com.
+"""Zero-hosting federated GitHub fork crawler for nerfaudit.com.
 
-Security model (zero untrusted code execution, zero user-file hosting):
+Security model:
 - Connects ONLY to `https://api.github.com` and `https://raw.githubusercontent.com`
   (strict host allowlist; zero SSRF).
-- Enforces hard timeouts (10s) and hard payload caps (256 KiB per submission JSON).
-- Uses GitHub's server-side `compare` API to:
-  1. Skip untouched forks (`pushed_at <= created_at` or `ahead_by == 0`).
-  2. Detect ANY modification under `nerf_audit/` in the fork (`FORK_MODIFIED_DETECTOR_CODE`).
-  3. Pin raw file fetches to the exact `head_sha` returned by `compare` (no TOCTOU race).
-- Enforces explicit user consent: skips any fork submission lacking `"observatory_opt_in": true`.
-- Deduplicates org votes by immutable numeric `github_user_id` (`gh-<id>`), preventing
-  handle-rename double-voting.
-- Independently verifies optional `TIER_3_CI_REPRODUCED` GitHub Actions runs via GitHub's
-  Actions API (`conclusion == "success"`, unmodified `nerf_audit/` tree, hosted runner).
-- Never writes fork images, HTML, or untrusted blobs into the upstream repository —
-  emits strictly verified aggregate numbers plus regex-validated GitHub fork links.
+- Enforces hard timeouts (10s) and hard payload caps.
+- Uses GitHub's server-side `compare` API to skip untouched forks (`ahead_by == 0`)
+  and to pin raw fetches to the compare `head_sha` (no TOCTOU race).
+- Splits `nerf_audit/` edits into runner (harness arms / receipt parsers), grader
+  (grade_turn, hidden checks, index math), and verifier. Runner-only forks are
+  `custom-harness` when an official deterministic regrade matches. Grader or
+  verifier edits, and regrade mismatches, are `excluded`. Tamper flags stay.
+- Official regrade re-runs this repo's grade_turn on recorded receipts and
+  workspace bundles. It does not import the fork's Python and does not call an LLM.
+- Opt-in: `community_submissions/<slug>/submission.json` with observatory_opt_in,
+  or a published evidence pack (`results.json` + `verify.py` + `llm_judge/verdicts.json`).
+- Caches regrade results by fork head SHA so unchanged forks are not regraded.
+- Deduplicates org votes by immutable numeric github user id.
+- Never writes fork images, HTML, or untrusted blobs into the upstream repository.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ import datetime as _dt
 import json
 import os
 import re
+import subprocess
 import tempfile
 import urllib.error
 import urllib.parse
@@ -30,6 +33,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__
+from .code_roles import (
+    DISPLAY_CUSTOM_HARNESS,
+    DISPLAY_EXCLUDED,
+    DISPLAY_VERIFIED,
+    classify_changed_paths,
+    grader_functions_changed,
+)
 from .observatory import (
     OBSERVATORY_SCHEMA,
     WORK_DOMAIN_LABELS,
@@ -37,11 +47,22 @@ from .observatory import (
     load_official_manifest,
     verify_submission,
 )
+from .omp_pack_adapter import (
+    build_pack_submission,
+    fetch_pack_to_dir,
+    pack_is_public_opt_in,
+    pack_slug_from_results_path,
+    regrade_pack_directory,
+)
 
 ALLOWED_HOSTS: frozenset[str] = frozenset({"api.github.com", "raw.githubusercontent.com"})
 MAX_SUBMISSION_BYTES = 256 * 1024  # 256 KiB hard cap per remote submission.json
 MAX_TRACES_BYTES = 512 * 1024      # 512 KiB hard cap for optional hash-checked scrubbed traces
+MAX_EVIDENCE_BYTES = 2 * 1024 * 1024  # recorded receipts, streams, and workspace bundles
 HTTP_TIMEOUT_S = 10
+_COMPARE_FILE_CAP = 300
+_ADAPTER_CACHE_VERSION = "omp-pack-2"
+_CODE_ONLY_FLAGS = frozenset({"MODIFIED_CODE_TREE", "DIRTY_PACKAGE_TREE", "RUNNER_CODE_MODIFIED"})
 
 _SAFE_OWNER_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
 _SAFE_REPO_RX = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -154,6 +175,317 @@ def verify_fork_ci_attestation(
     return {"claimed": True, "verified": True, "reason": "VERIFIED_GITHUB_HOSTED_RUN", "run_url": run_url}
 
 
+def _merge_base_sha(cmp_data: dict[str, Any]) -> str:
+    mb = cmp_data.get("merge_base_commit") or {}
+    if isinstance(mb, dict) and _SAFE_SHA_RX.match(str(mb.get("sha") or "")):
+        return str(mb["sha"])
+    return ""
+
+
+def _head_sha(cmp_data: dict[str, Any]) -> str:
+    commits = cmp_data.get("commits") or []
+    if commits and isinstance(commits[-1], dict):
+        sha = str(commits[-1].get("sha") or "")
+        if _SAFE_SHA_RX.match(sha):
+            return sha
+    return ""
+
+
+def _tree_paths(fetch_json: Callable[[str], Any], owner: str, repo: str, sha: str) -> set[str]:
+    data = fetch_json(f"https://api.github.com/repos/{owner}/{repo}/git/trees/{sha}?recursive=1")
+    tree = data.get("tree") if isinstance(data, dict) else None
+    paths: set[str] = set()
+    if isinstance(tree, list):
+        for node in tree:
+            if isinstance(node, dict) and node.get("type") == "blob":
+                paths.add(str(node.get("path") or ""))
+    return paths
+
+
+def _blob_index(fetch_json: Callable[[str], Any], owner_repo: str, sha: str) -> dict[str, str]:
+    data = fetch_json(f"https://api.github.com/repos/{owner_repo}/contents/nerf_audit?ref={sha}")
+    out: dict[str, str] = {}
+    if isinstance(data, list):
+        for node in data:
+            if isinstance(node, dict) and node.get("type") == "file":
+                out[str(node.get("name") or "")] = str(node.get("sha") or "")
+    return out
+
+
+def refine_classification(
+    classification: dict[str, Any],
+    *,
+    upstream: str,
+    owner: str,
+    repo: str,
+    merge_base: str,
+    head_sha: str,
+    fetch_json: Callable[[str], Any],
+    fetch_bytes: Callable[[str, int], bytes],
+) -> dict[str, Any]:
+    """Confirm runner-file edits did not change embedded grader functions."""
+    if not classification.get("needs_source_check") or not merge_base:
+        return classification
+    base_idx = _blob_index(fetch_json, upstream, merge_base)
+    head_idx = _blob_index(fetch_json, f"{owner}/{repo}", head_sha)
+    changed_symbols: list[str] = []
+    for rel in classification["needs_source_check"]:
+        name = rel.rsplit("/", 1)[-1]
+        if base_idx.get(name) and base_idx.get(name) == head_idx.get(name):
+            continue
+        base_url = f"https://raw.githubusercontent.com/{upstream}/{merge_base}/{rel}"
+        head_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{head_sha}/{rel}"
+        try:
+            base_src = fetch_bytes(base_url, MAX_EVIDENCE_BYTES).decode("utf-8", errors="replace")
+            head_src = fetch_bytes(head_url, MAX_EVIDENCE_BYTES).decode("utf-8", errors="replace")
+        except (urllib.error.URLError, ForkSecurityError, OSError, UnicodeError):
+            classification["grader_changed"] = True
+            classification["grader_files"] = sorted(set(classification["grader_files"]) | {rel})
+            classification["errors"] = ["Could not fetch runner source for grader-symbol check."]
+            return classification
+        changed_symbols.extend(grader_functions_changed(base_src, head_src))
+    if changed_symbols:
+        classification["grader_changed"] = True
+        classification["grader_symbols_changed"] = sorted(set(changed_symbols))
+        classification["grader_files"] = sorted(set(classification["grader_files"]) | set(classification["needs_source_check"]))
+    return classification
+
+
+def overlay_display_tier(
+    ver: dict[str, Any],
+    classification: dict[str, Any],
+    regrade: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Replace blanket nerf_audit quarantine with verified / custom-harness / excluded."""
+    flags = set(ver.get("flags") or [])
+    errors = list(ver.get("errors") or [])
+    if classification.get("grader_changed") or classification.get("verifier_changed"):
+        flags.add("FORK_MODIFIED_DETECTOR_CODE")
+        if classification.get("grader_changed"):
+            flags.add("FORK_MODIFIED_GRADER_CODE")
+        if classification.get("verifier_changed"):
+            flags.add("FORK_MODIFIED_VERIFIER")
+        errors.append("Fork modified grader or verifier code under nerf_audit/.")
+        ver["code_verified"] = False
+        ver["grader_verified"] = False
+        ver["quarantined"] = True
+        ver["passed"] = False
+        ver["eligible_for_independent_aggregate"] = False
+        ver["tier"] = "TIER_0_QUARANTINED"
+        ver["display_tier"] = DISPLAY_EXCLUDED
+        ver["flags"] = sorted(flags)
+        ver["errors"] = errors
+        return ver
+
+    if classification.get("runner_changed"):
+        flags.add("RUNNER_CODE_MODIFIED")
+        matched = bool(regrade and regrade.get("match"))
+        if not matched:
+            flags.add("REGRADE_MISMATCH" if regrade is not None else "REGRADE_EVIDENCE_MISSING")
+            if regrade is None:
+                errors.append("Runner code changed and no recorded evidence was available to regrade.")
+            else:
+                errors.append("Official deterministic regrade did not match the fork's self-reported results.")
+            ver["quarantined"] = True
+            ver["passed"] = False
+            ver["eligible_for_independent_aggregate"] = False
+            ver["tier"] = "TIER_0_QUARANTINED"
+            ver["display_tier"] = DISPLAY_EXCLUDED
+            ver["flags"] = sorted(flags)
+            ver["errors"] = errors
+            return ver
+        # Runner-only delta whose regrade matches: drop the full-tree hash quarantine.
+        other_flags = set(ver.get("flags") or []) - _CODE_ONLY_FLAGS
+        only_code = ver.get("quarantined") and not other_flags and not ver.get("coi_undisclosed_mismatch")
+        if only_code or not ver.get("quarantined"):
+            flags.discard("MODIFIED_CODE_TREE")
+            ver["quarantined"] = False
+            ver["passed"] = True
+            ver["eligible_for_independent_aggregate"] = not ver.get("coi_affiliated")
+            if ver.get("tier") == "TIER_0_QUARANTINED" and not ver.get("coi_affiliated"):
+                ver["tier"] = "TIER_1_ATTESTED_AGGREGATE"
+            errors = [e for e in errors if "Code integrity mismatch" not in e and "modified files under nerf_audit" not in e]
+        ver["grader_verified"] = True
+        ver["display_tier"] = DISPLAY_EXCLUDED if ver.get("quarantined") else DISPLAY_CUSTOM_HARNESS
+        ver["flags"] = sorted(flags)
+        ver["errors"] = errors
+        ver["regrade"] = {
+            "match": True,
+            "sessions_regraded": (regrade or {}).get("sessions_regraded"),
+            "mismatch_count": (regrade or {}).get("mismatch_count", 0),
+        }
+        return ver
+
+    ver["display_tier"] = DISPLAY_EXCLUDED if ver.get("quarantined") else (ver.get("display_tier") or DISPLAY_VERIFIED)
+    ver["grader_verified"] = bool(ver.get("code_verified"))
+    ver["flags"] = sorted(flags)
+    return ver
+
+
+def _fork_diff_url(upstream: str, base_branch: str, owner: str, branch: str) -> str:
+    return f"https://github.com/{upstream}/compare/{base_branch}...{owner}:{branch}"
+
+
+def _regrade_cache_key(owner: str, repo: str, head_sha: str, grader_sha: str) -> str:
+    return f"{_ADAPTER_CACHE_VERSION}|{grader_sha[:16]}|{owner}/{repo}@{head_sha}"
+
+
+def _regrade_summary(result: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "match": bool(result.get("match")),
+        "sessions_regraded": result.get("sessions_regraded"),
+        "sessions_expected": result.get("sessions_expected"),
+        "mismatch_count": result.get("mismatch_count"),
+        "mismatch_sessions": list(result.get("mismatch_sessions") or [])[:12],
+    }
+
+
+def _regrade_remote_pack(
+    owner: str,
+    repo: str,
+    head_sha: str,
+    pack_root: str,
+    tree_paths: set[str],
+    *,
+    fetch_bytes: Callable[[str, int], bytes],
+    regrade_cache: dict[str, Any] | None,
+    grader_sha: str,
+) -> dict[str, Any]:
+    key = _regrade_cache_key(owner, repo, head_sha, grader_sha)
+    cached = (regrade_cache or {}).get(key) if isinstance(regrade_cache, dict) else None
+    if isinstance(cached, dict) and isinstance(cached.get("regrade"), dict):
+        return cached["regrade"]
+    with tempfile.TemporaryDirectory(prefix="nerfaudit_pack_") as tmp:
+        dest = fetch_pack_to_dir(
+            pack_root, Path(tmp) / "pack",
+            owner=owner, repo=repo, head_sha=head_sha, paths=tree_paths,
+            fetch_bytes=fetch_bytes, max_file_bytes=MAX_EVIDENCE_BYTES,
+        )
+        try:
+            result = regrade_pack_directory(dest)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            result = {"match": False, "mismatch_count": 1, "mismatch_sessions": [type(exc).__name__], "sessions_regraded": 0}
+    summary = _regrade_summary(result)
+    if isinstance(regrade_cache, dict):
+        regrade_cache.setdefault(key, {})["regrade"] = summary
+    return summary
+
+
+def _ingest_evidence_pack(
+    upstream: str,
+    base_branch: str,
+    owner: str,
+    owner_id: Any,
+    repo_name: str,
+    default_branch: str,
+    head_sha: str,
+    pack_root: str,
+    tree_paths: set[str],
+    classification: dict[str, Any],
+    gh_profile: dict[str, Any],
+    *,
+    fetch_bytes: Callable[[str, int], bytes],
+    regrade_cache: dict[str, Any] | None,
+    grader_sha: str,
+) -> dict[str, Any] | None:
+    key = _regrade_cache_key(owner, repo_name, head_sha, grader_sha) + "|pack:" + pack_root
+    if isinstance(regrade_cache, dict) and isinstance(regrade_cache.get(key), dict):
+        cached_rec = regrade_cache[key].get("record")
+        if isinstance(cached_rec, dict):
+            return cached_rec
+    with tempfile.TemporaryDirectory(prefix="nerfaudit_pack_") as tmp:
+        try:
+            dest = fetch_pack_to_dir(
+                pack_root, Path(tmp) / "pack",
+                owner=owner, repo=repo_name, head_sha=head_sha, paths=tree_paths,
+                fetch_bytes=fetch_bytes, max_file_bytes=MAX_EVIDENCE_BYTES,
+            )
+            regrade = regrade_pack_directory(dest)
+            submitted = str((gh_profile or {}).get("created_at") or "")
+            data = build_pack_submission(
+                dest, owner=owner, owner_id=owner_id if isinstance(owner_id, int) else None,
+                head_sha=head_sha, repo_name=repo_name, pack_root=pack_root,
+                submitted_utc=submitted,
+            )
+        except (OSError, ValueError, json.JSONDecodeError, subprocess.CalledProcessError, ForkSecurityError, urllib.error.URLError) as exc:
+            regrade = {"match": False, "mismatch_count": 1, "mismatch_sessions": [type(exc).__name__]}
+            data = {
+                "schema": "nerfaudit_community_submission.v2",
+                "submission_id": f"{owner.lower()}-pack",
+                "submitted_utc": "",
+                "observatory_opt_in": True,
+                "model": "",
+                "attribution": {"contributor_id": f"gh-{owner_id}" if isinstance(owner_id, int) else owner.lower(), "github_handle": owner, "display_name": owner, "mode": "named_opt_in"},
+                "telemetry": {"totals": {"turns": 0, "write_turns": 0, "tokens_billions": 0, "tokens_input_billions": 0, "tokens_uncached_input_billions": 0, "tokens_output_millions": 0}, "by_harness": {}},
+                "work_domains": {"primary_domains": []},
+                "llm_grader": None,
+            }
+    from .privacy import scan_directory_for_leaks
+    with tempfile.TemporaryDirectory(prefix="nerfaudit_pack_pub_") as pub:
+        (Path(pub) / "submission.json").write_text(json.dumps(data), encoding="utf-8")
+        priv = scan_directory_for_leaks(Path(pub))
+    ver: dict[str, Any] = {
+        "passed": False,
+        "tier": "TIER_0_QUARANTINED",
+        "display_tier": DISPLAY_EXCLUDED,
+        "quarantined": True,
+        "eligible_for_independent_aggregate": False,
+        "coi_affiliated": False,
+        "coi_vendors": [],
+        "coi_undisclosed_mismatch": False,
+        "code_verified": False,
+        "flags": [],
+        "errors": [],
+        "warnings": [],
+    }
+    if not priv.get("passed", False):
+        ver["flags"] = ["PRIVACY_LEAK_DETECTED"]
+        ver["errors"] = ["Synthetic pack submission failed the privacy scan."]
+        ver = overlay_display_tier(ver, {"grader_changed": False, "verifier_changed": False, "runner_changed": False}, None)
+        ver["display_tier"] = DISPLAY_EXCLUDED
+        ver["quarantined"] = True
+    else:
+        summary = _regrade_summary(regrade)
+        ver = overlay_display_tier(ver, classification, summary if classification.get("runner_changed") or classification.get("grader_changed") else summary)
+        # A pack with unchanged official runner+grader still needs a matching regrade to be verified.
+        if not classification.get("runner_changed") and not classification.get("grader_changed") and not classification.get("verifier_changed"):
+            if summary.get("match"):
+                ver["display_tier"] = DISPLAY_VERIFIED
+                ver["quarantined"] = False
+                ver["passed"] = True
+                ver["eligible_for_independent_aggregate"] = True
+                ver["tier"] = "TIER_2_ATTESTED_WITH_TRACES"
+                ver["code_verified"] = True
+            else:
+                ver["display_tier"] = DISPLAY_EXCLUDED
+                ver["quarantined"] = True
+                ver["flags"] = sorted(set(ver.get("flags") or []) | {"REGRADE_MISMATCH"})
+    if isinstance(owner_id, int) and owner_id > 0:
+        data.setdefault("attribution", {})["immutable_entity_id"] = f"gh-{owner_id}"
+    diff_url = _fork_diff_url(upstream, base_branch, owner, default_branch)
+    data["fork_diff_url"] = diff_url
+    fork_url = validate_fork_url(f"https://github.com/{owner}/{repo_name}/tree/{head_sha}/{pack_root}")
+    # validate_fork_url only allows community_submissions paths. Keep a separate pack URL.
+    if fork_url is None:
+        pack_url = f"https://github.com/{owner}/{repo_name}/tree/{head_sha}/{pack_root}"
+    else:
+        pack_url = fork_url
+    record = {
+        "source": "github_fork_pack",
+        "fork_owner": owner,
+        "fork_owner_id": owner_id,
+        "fork_url": pack_url,
+        "fork_diff_url": diff_url,
+        "fork_head_sha": head_sha[:12],
+        "ci_run_url": None,
+        "verification": ver,
+        "data": data,
+    }
+    if isinstance(regrade_cache, dict):
+        regrade_cache[key] = {"regrade": _regrade_summary(regrade), "record": record}
+    return record
+
+
 def evaluate_remote_fork(
     upstream: str,
     base_branch: str,
@@ -163,6 +495,8 @@ def evaluate_remote_fork(
     fetch_bytes: Callable[[str, int], bytes],
     official_manifest: dict[str, Any] | None = None,
     package_dir: Path | None = None,
+    regrade_cache: dict[str, Any] | None = None,
+    grader_sha: str = "",
 ) -> list[dict[str, Any]]:
     """Inspect one GitHub fork cleanly via compare API and verify any opted-in submissions."""
     owner_obj = fork_meta.get("owner") or {}
@@ -193,29 +527,82 @@ def evaluate_remote_fork(
     if not isinstance(files, list):
         return []
 
-    fork_modified_code = any(
-        isinstance(f, dict) and str(f.get("filename") or "").startswith("nerf_audit/")
-        for f in files
+    changed_paths: list[str] = []
+    for f in files:
+        if isinstance(f, dict) and str(f.get("status") or "") != "removed":
+            changed_paths.append(str(f.get("filename") or ""))
+    truncated = len(files) >= _COMPARE_FILE_CAP
+    head_sha = _head_sha(cmp_data)
+    merge_base = _merge_base_sha(cmp_data)
+    if not head_sha:
+        return []
+    if truncated:
+        for commit in cmp_data.get("commits") or []:
+            if not isinstance(commit, dict):
+                continue
+            csha = str(commit.get("sha") or "")
+            if not _SAFE_SHA_RX.match(csha):
+                continue
+            try:
+                detail = fetch_json(f"https://api.github.com/repos/{owner}/{repo_name}/commits/{csha}")
+            except (urllib.error.URLError, ForkSecurityError, ValueError, OSError):
+                continue
+            for f in (detail.get("files") or []) if isinstance(detail, dict) else []:
+                if isinstance(f, dict) and str(f.get("status") or "") != "removed":
+                    changed_paths.append(str(f.get("filename") or ""))
+    discovery_paths: set[str] = set(changed_paths)
+    if truncated:
+        try:
+            discovery_paths |= _tree_paths(fetch_json, owner, repo_name, head_sha)
+        except (urllib.error.URLError, ForkSecurityError, ValueError, OSError):
+            pass
+        if merge_base:
+            try:
+                base_idx = _blob_index(fetch_json, upstream, merge_base)
+                head_idx = _blob_index(fetch_json, f"{owner}/{repo_name}", head_sha)
+            except (urllib.error.URLError, ForkSecurityError, ValueError, OSError):
+                base_idx, head_idx = {}, {}
+            for name in sorted(set(base_idx) | set(head_idx)):
+                if base_idx.get(name) != head_idx.get(name):
+                    changed_paths.append(f"nerf_audit/{name}")
+
+    classification = classify_changed_paths(changed_paths)
+    if classification["needs_source_check"]:
+        try:
+            classification = refine_classification(
+                classification,
+                upstream=upstream,
+                owner=owner,
+                repo=repo_name,
+                merge_base=merge_base,
+                head_sha=head_sha,
+                fetch_json=fetch_json,
+                fetch_bytes=fetch_bytes,
+            )
+        except (urllib.error.URLError, ForkSecurityError, ValueError, OSError):
+            classification["grader_changed"] = True
+            classification["grader_files"] = sorted(set(classification["grader_files"]) | set(classification["needs_source_check"]))
+
+    nerf_code_touched = bool(
+        classification["runner_changed"] or classification["grader_changed"] or classification["verifier_changed"]
     )
 
+    # submission.json counts only when the fork's diff adds or edits it.
+    # A full tree also contains the upstream baseline, which is not a new opt-in.
     sub_paths: list[tuple[str, str]] = []
-    for f in files:
-        if not isinstance(f, dict):
-            continue
-        fname = str(f.get("filename") or "")
-        status = str(f.get("status") or "")
-        if status == "removed":
-            continue
+    for fname in sorted(set(changed_paths)):
         m = _SAFE_SUB_PATH_RX.match(fname)
         if m:
             sub_paths.append((fname, m.group(1)))
+    pack_scan = set(changed_paths)
+    pack_scan |= {p for p in discovery_paths if p.startswith("fork-features/")}
+    pack_roots: list[str] = []
+    for fname in sorted(pack_scan):
+        slug = pack_slug_from_results_path(fname)
+        if slug and pack_is_public_opt_in(pack_scan, f"fork-features/{slug}"):
+            pack_roots.append(f"fork-features/{slug}")
 
-    if not sub_paths:
-        return []
-
-    commits = cmp_data.get("commits") or []
-    head_sha = str(commits[-1].get("sha") or "") if commits and isinstance(commits[-1], dict) else ""
-    if not _SAFE_SHA_RX.match(head_sha):
+    if not sub_paths and not pack_roots:
         return []
 
     # Step 2: Fetch owner's public GitHub profile + orgs for COI & Sybil checks
@@ -290,20 +677,11 @@ def evaluate_remote_fork(
                 package_dir=package_dir,
             )
 
-        # Apply server-side fork code-tampering check
-        if fork_modified_code:
-            ver["code_verified"] = False
-            ver["quarantined"] = True
-            ver["passed"] = False
-            ver["eligible_for_independent_aggregate"] = False
-            ver["tier"] = "TIER_0_QUARANTINED"
-            ver["flags"] = sorted(set(ver["flags"]) | {"FORK_MODIFIED_DETECTOR_CODE"})
-            ver["errors"].append("Fork modified files under nerf_audit/ relative to upstream main.")
-
-        # Independently verify optional TIER_3 GitHub Actions attestation
+        # Independently verify optional TIER_3 GitHub Actions attestation.
+        # A fork that touched nerf_audit/ is not an unmodified official-runner attestation.
         ci_check = verify_fork_ci_attestation(
             owner, repo_name, head_sha, sub_data.get("ci_attestation"),
-            fork_modified_code=fork_modified_code,
+            fork_modified_code=nerf_code_touched,
             fetch_json=fetch_json,
         )
         if ci_check["claimed"]:
@@ -316,6 +694,17 @@ def evaluate_remote_fork(
                 if ver["tier"] == "TIER_3_CI_REPRODUCED":
                     ver["tier"] = "TIER_1_ATTESTED_AGGREGATE"
 
+        evidence_regrade = None
+        evidence_rel = str(sub_data.get("evidence_pack") or "")
+        if classification.get("runner_changed") and evidence_rel and ".." not in evidence_rel.split("/"):
+            evidence_regrade = _regrade_remote_pack(
+                owner, repo_name, head_sha, evidence_rel, discovery_paths,
+                fetch_bytes=fetch_bytes,
+                regrade_cache=regrade_cache,
+                grader_sha=grader_sha,
+            )
+        ver = overlay_display_tier(ver, classification, evidence_regrade)
+
         # Bind immutable numeric GitHub user ID for Sybil-proof deduplication
         if isinstance(owner_id, int) and owner_id > 0:
             sub_data.setdefault("attribution", {})
@@ -324,16 +713,30 @@ def evaluate_remote_fork(
         fork_url = validate_fork_url(
             f"https://github.com/{owner}/{repo_name}/tree/{head_sha}/community_submissions/{slug}"
         )
+        sub_data["fork_diff_url"] = _fork_diff_url(upstream, base_branch, owner, default_branch)
         results.append({
             "source": "github_fork",
             "fork_owner": owner,
             "fork_owner_id": owner_id,
             "fork_url": fork_url,
+            "fork_diff_url": sub_data["fork_diff_url"],
             "fork_head_sha": head_sha[:12],
             "ci_run_url": ci_check.get("run_url"),
             "verification": ver,
             "data": sub_data,
         })
+
+    if pack_roots and not results:
+        for pack_root in pack_roots[:1]:
+            rec = _ingest_evidence_pack(
+                upstream, base_branch, owner, owner_id, repo_name, default_branch, head_sha,
+                pack_root, discovery_paths, classification, gh_profile,
+                fetch_bytes=fetch_bytes,
+                regrade_cache=regrade_cache,
+                grader_sha=grader_sha,
+            )
+            if rec is not None:
+                results.append(rec)
 
     return results
 
@@ -350,10 +753,21 @@ def crawl_github_forks(
     fetch_bytes_override: Callable[[str, int], bytes] | None = None,
     official_manifest: dict[str, Any] | None = None,
     package_dir: Path | None = None,
+    regrade_cache_path: Path | None = None,
 ) -> dict[str, Any]:
     """Crawl opted-in GitHub forks + local founding baseline and build `observatory.json`."""
     token = github_token if github_token is not None else os.environ.get("GITHUB_TOKEN", "")
     manifest = official_manifest if official_manifest is not None else load_official_manifest(package_dir)
+    grader_sha = str((manifest or {}).get("grader_tree_sha256") or (manifest or {}).get("code_tree_sha256") or "")
+    regrade_cache: dict[str, Any] = {}
+    cache_path = Path(regrade_cache_path) if regrade_cache_path else None
+    if cache_path is not None and cache_path.is_file():
+        try:
+            loaded = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                regrade_cache = loaded
+        except (OSError, json.JSONDecodeError):
+            regrade_cache = {}
 
     def _default_fetch_json(u: str) -> Any:
         return _http_get_json(u, token=token)
@@ -391,7 +805,8 @@ def crawl_github_forks(
     page = 1
     while forks_inspected < max_forks:
         per_page = min(100, max_forks - forks_inspected)
-        url = f"https://api.github.com/repos/{upstream}/forks?sort=pushed&per_page={per_page}&page={page}"
+        # GitHub rejects sort=pushed (400). newest is a documented sort; ahead_by still skips untouched forks.
+        url = f"https://api.github.com/repos/{upstream}/forks?sort=newest&per_page={per_page}&page={page}"
         try:
             batch = f_json(url)
         except (urllib.error.URLError, ForkSecurityError, ValueError, OSError) as exc:
@@ -407,6 +822,7 @@ def crawl_github_forks(
                 upstream, base_branch, fork_meta,
                 fetch_json=f_json, fetch_bytes=f_bytes,
                 official_manifest=manifest, package_dir=package_dir,
+                regrade_cache=regrade_cache, grader_sha=grader_sha,
             )
             forks_opted_in += len(recs)
             all_records.extend(recs)
@@ -446,11 +862,31 @@ def crawl_github_forks(
 
         tel_tots = (data.get("telemetry") or {}).get("totals") or {}
         doms = (data.get("work_domains") or {}).get("primary_domains") or []
+        llm = data.get("llm_grader") if isinstance(data.get("llm_grader"), dict) else {}
+        llm_public = {}
+        if llm:
+            llm_public = {
+                "grader_id": llm.get("grader_id") or llm.get("model") or "",
+                "model": llm.get("model") or "",
+                "provider": llm.get("provider") or "",
+                "version": llm.get("version") or "",
+                "rubric_sha256": llm.get("rubric_sha256") or "",
+                "rubric_url": llm.get("rubric_url") or "",
+                "verdicts_sha256": llm.get("verdicts_sha256") or "",
+                "verdicts_url": llm.get("verdicts_url") or "",
+                "verdicts_count": llm.get("verdicts_count") or 0,
+                "by_harness": llm.get("by_harness") or {},
+                "verdicts": llm.get("verdicts") or [],
+                "note": llm.get("note") or "",
+            }
+        display_tier = ver.get("display_tier") or (DISPLAY_EXCLUDED if ver["quarantined"] else DISPLAY_VERIFIED)
         registry.append({
             "submission_id": data.get("submission_id"),
             "submitted_utc": data.get("submitted_utc"),
             "source": rec["source"],
             "fork_url": rec["fork_url"],
+            "fork_diff_url": rec.get("fork_diff_url") or data.get("fork_diff_url"),
+            "fork_head_sha": rec.get("fork_head_sha"),
             "ci_run_url": rec["ci_run_url"],
             "contributor_id": attr.get("immutable_entity_id") or attr.get("contributor_id"),
             "attribution_mode": attr.get("mode"),
@@ -458,6 +894,7 @@ def crawl_github_forks(
             "organization": attr.get("organization"),
             "github_handle": attr.get("github_handle"),
             "tier": tier,
+            "display_tier": display_tier,
             "quarantined": ver["quarantined"],
             "coi_affiliated": ver["coi_affiliated"],
             "coi_vendors": ver["coi_vendors"],
@@ -468,6 +905,10 @@ def crawl_github_forks(
             "write_turns": int(tel_tots.get("write_turns") or 0),
             "tokens_billions": round(float(tel_tots.get("tokens_billions") or 0.0), 3),
             "harnesses": sorted(((data.get("telemetry") or {}).get("by_harness") or {}).keys()),
+            "model": data.get("model") or "",
+            "llm_grader_id": llm_public.get("grader_id") or "",
+            "llm_grader": llm_public or None,
+            "regrade": ver.get("regrade"),
             "scrubbed_traces_count": int((data.get("scrubbed_traces") or {}).get("count") or 0),
             "submission_sha256": str(data.get("submission_sha256") or "")[:16],
             "code_verified": ver["code_verified"],
@@ -497,6 +938,14 @@ def crawl_github_forks(
             "independent_verified_contributors": ind_agg["unique_contributors"],
             "coi_disclosed_contributors": coi_agg["unique_contributors"],
             "quarantined_submissions": len(quarantined_recs),
+            "excluded_submissions": sum(1 for row in registry if row.get("display_tier") == DISPLAY_EXCLUDED),
+            "custom_harness_submissions": sum(1 for row in registry if row.get("display_tier") == DISPLAY_CUSTOM_HARNESS),
+            "verified_submissions": sum(1 for row in registry if row.get("display_tier") == DISPLAY_VERIFIED),
+            "display_tier_counts": {
+                DISPLAY_VERIFIED: sum(1 for row in registry if row.get("display_tier") == DISPLAY_VERIFIED),
+                DISPLAY_CUSTOM_HARNESS: sum(1 for row in registry if row.get("display_tier") == DISPLAY_CUSTOM_HARNESS),
+                DISPLAY_EXCLUDED: sum(1 for row in registry if row.get("display_tier") == DISPLAY_EXCLUDED),
+            },
         },
         "cohorts": {
             "independent_verified": ind_agg,
@@ -511,5 +960,8 @@ def crawl_github_forks(
         op = Path(out_path).resolve()
         op.parent.mkdir(parents=True, exist_ok=True)
         op.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    if cache_path is not None:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(regrade_cache, indent=2) + "\n", encoding="utf-8")
 
     return payload

@@ -44,7 +44,12 @@ CREATE TABLE IF NOT EXISTS submissions (
   flags_json TEXT NOT NULL,
   summary_json TEXT NOT NULL,
   payload_json TEXT NOT NULL,
-  ip_hash TEXT NOT NULL
+  ip_hash TEXT NOT NULL,
+  display_tier TEXT NOT NULL DEFAULT 'verified',
+  harness TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  llm_grader_id TEXT NOT NULL DEFAULT '',
+  llm_grader_json TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE INDEX IF NOT EXISTS idx_submissions_received ON submissions(received_epoch DESC);

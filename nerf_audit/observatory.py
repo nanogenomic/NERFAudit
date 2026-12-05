@@ -270,16 +270,44 @@ def compute_code_integrity(package_dir: Path | None = None) -> dict[str, Any]:
     }
 
 
+def accepted_code_tree_hashes(manifest: dict[str, Any] | None) -> set[str]:
+    """Current official tree hash plus historical official hashes still accepted."""
+    if not isinstance(manifest, dict):
+        return set()
+    hashes: set[str] = set()
+    current = str(manifest.get("code_tree_sha256") or "")
+    if current:
+        hashes.add(current)
+    for item in manifest.get("accepted_code_tree_sha256s") or []:
+        text = str(item or "")
+        if len(text) == 64:
+            hashes.add(text)
+    return hashes
+
+
 def write_official_manifest(package_dir: Path | None = None) -> Path:
     """Write `nerf_audit/OFFICIAL_MANIFEST.json` recording official module hashes."""
+    from .code_roles import GRADER_FILES, RUNNER_FILES, role_of, tree_sha256
+
     pkg = Path(package_dir).resolve() if package_dir else Path(__file__).resolve().parent
     info = compute_code_integrity(pkg)
+    previous = load_official_manifest(pkg) or {}
+    accepted = accepted_code_tree_hashes(previous)
+    prev_tree = str(previous.get("code_tree_sha256") or "")
+    if prev_tree and prev_tree != info["code_tree_sha256"]:
+        accepted.add(prev_tree)
+    accepted.add(info["code_tree_sha256"])
+    roles = {name: role_of(name) for name in info["module_hashes"]}
     manifest = {
         "schema": "nerfaudit_official_manifest.v1",
         "tool": "NERFAudit",
         "tool_version": info["tool_version"],
         "generated_utc": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "code_tree_sha256": info["code_tree_sha256"],
+        "grader_tree_sha256": tree_sha256(info["module_hashes"], GRADER_FILES),
+        "runner_tree_sha256": tree_sha256(info["module_hashes"], RUNNER_FILES),
+        "accepted_code_tree_sha256s": sorted(accepted),
+        "module_roles": roles,
         "module_hashes": info["module_hashes"],
     }
     out = pkg / MANIFEST_FILENAME
@@ -1157,15 +1185,18 @@ def verify_submission(
                 )
                 flags.append("INDEX_TAMPERING")
 
-    # 3. Code Integrity Check against official manifest or trusted current repo tree
+    # 3. Code Integrity Check against official manifest or trusted current repo tree.
+    # Historical official tree hashes stay accepted so a release that adds modules
+    # does not quarantine submissions that ran the previous official tree.
     manifest = official_manifest if official_manifest is not None else load_official_manifest(package_dir)
-    expected_tree_sha = (manifest or {}).get("code_tree_sha256")
-    if not expected_tree_sha:
-        expected_tree_sha = compute_code_integrity(package_dir)["code_tree_sha256"]
+    if manifest is None:
+        manifest = {"code_tree_sha256": compute_code_integrity(package_dir)["code_tree_sha256"]}
+    accepted_trees = accepted_code_tree_hashes(manifest)
+    expected_tree_sha = str(manifest.get("code_tree_sha256") or "")
 
     sub_ci = data.get("code_integrity") if isinstance(data.get("code_integrity"), dict) else {}
     sub_tree_sha = str(sub_ci.get("code_tree_sha256") or "")
-    code_verified = bool(sub_tree_sha and sub_tree_sha == expected_tree_sha)
+    code_verified = bool(sub_tree_sha and sub_tree_sha in accepted_trees)
     if not code_verified:
         # Allow explicitly registered founding/CI-verified baseline manifests only if marked verified_manifest_sha
         errors.append(
@@ -1285,10 +1316,12 @@ def verify_submission(
         quarantined = False
         eligible_for_independent = True
 
+    display_tier = "excluded" if quarantined else "verified"
     return {
         "passed": not quarantined,
         "submission_id": data.get("submission_id"),
         "tier": tier,
+        "display_tier": display_tier,
         "quarantined": quarantined,
         "eligible_for_independent_aggregate": eligible_for_independent,
         "coi_affiliated": has_any_coi,
