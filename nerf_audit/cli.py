@@ -16,6 +16,12 @@ from . import covert_detectors as CD
 from . import detectors as D
 from .audit import run_local_audit, scan_head_repo
 from .calibrate import horvitz_thompson_prevalence
+from .direct_submit import (
+    DEFAULT_API_ENDPOINT,
+    discover_local_harnesses,
+    ensure_submitter_keypair,
+    submit_direct,
+)
 from .eval_harness import TASKS, grade_workspace, list_tasks, run_eval_suite, stage_task
 from .guard import (
     check_edit_guard,
@@ -45,18 +51,100 @@ from .spend import compute_credit_drawdown_ledger
 
 
 def cmd_audit(args: argparse.Namespace) -> int:
+    discovered = discover_local_harnesses() if getattr(args, "auto", False) else {}
+    claude_p = args.claude or discovered.get("claude", "")
+    codex_p = args.codex or discovered.get("codex", "")
+    agy_p = args.agy or discovered.get("agy", "")
+    pi_p = args.pi or discovered.get("pi", "")
+    hermes_p = args.hermes or discovered.get("hermes", "")
+    grok_p = args.grok or discovered.get("grok", "")
     summary = run_local_audit(
-        claude_dir=Path(args.claude).expanduser() if args.claude else None,
-        codex_dir=Path(args.codex).expanduser() if args.codex else None,
-        agy_dir=Path(args.agy).expanduser() if args.agy else None,
-        pi_dir=Path(args.pi).expanduser() if args.pi else None,
-        hermes_path=Path(args.hermes).expanduser() if args.hermes else None,
-        grok_dir=Path(args.grok).expanduser() if args.grok else None,
+        claude_dir=Path(claude_p).expanduser() if claude_p else None,
+        codex_dir=Path(codex_p).expanduser() if codex_p else None,
+        agy_dir=Path(agy_p).expanduser() if agy_p else None,
+        pi_dir=Path(pi_p).expanduser() if pi_p else None,
+        hermes_path=Path(hermes_p).expanduser() if hermes_p else None,
+        grok_dir=Path(grok_p).expanduser() if grok_p else None,
         grok_bot_path=Path(args.grok_bot).expanduser() if args.grok_bot else None,
         out_dir=Path(args.out),
     )
+    if discovered:
+        summary["auto_discovered_harnesses"] = sorted(discovered.keys())
     print(json.dumps(summary, indent=2))
     return 0
+
+
+def cmd_keygen(args: argparse.Namespace) -> int:
+    kp = ensure_submitter_keypair(
+        key_path=Path(args.key_path).expanduser() if args.key_path else None,
+        ssh_key_path=Path(args.ssh_key).expanduser() if args.ssh_key else None,
+        overwrite=bool(args.force),
+    )
+    out = {
+        "key_id": kp["key_id"],
+        "pubkey_b64": kp["pubkey_b64"],
+        "ssh_pubkey": kp["ssh_pubkey"],
+        "key_source": kp["key_source"],
+        "dns_txt_record_name": "_nerfaudit.<your-domain>",
+        "dns_txt_value": kp["dns_txt_value"],
+        "well_known_url": "https://<your-domain>/.well-known/nerfaudit.json",
+        "well_known_json": kp["well_known_json"],
+    }
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+def cmd_submit(args: argparse.Namespace) -> int:
+    audit_dir = Path(args.audit_dir).expanduser() if args.audit_dir else None
+    suite_dir = Path(args.suite_v2_dir).expanduser() if args.suite_v2_dir else None
+    if args.auto_audit:
+        if audit_dir is None:
+            audit_dir = Path(args.out_audit_dir or "./nerfaudit_auto_out").expanduser()
+        discovered = discover_local_harnesses()
+        if not discovered:
+            print(json.dumps({"error": "No local coding-agent transcript directories found for --auto-audit."}, indent=2))
+            return 2
+        run_local_audit(
+            claude_dir=Path(discovered["claude"]) if "claude" in discovered else None,
+            codex_dir=Path(discovered["codex"]) if "codex" in discovered else None,
+            agy_dir=Path(discovered["agy"]) if "agy" in discovered else None,
+            pi_dir=Path(discovered["pi"]) if "pi" in discovered else None,
+            hermes_path=Path(discovered["hermes"]) if "hermes" in discovered else None,
+            grok_dir=Path(discovered["grok"]) if "grok" in discovered else None,
+            out_dir=audit_dir,
+        )
+    domains = [d.strip() for d in (args.domains or "").split(",") if d.strip()]
+    blocklist = [b.strip() for b in (args.blocklist or "").split(",") if b.strip()]
+    res = submit_direct(
+        audit_dir=audit_dir,
+        suite_v2_dir=suite_dir,
+        endpoint=args.endpoint,
+        affiliation=args.affiliation,
+        domains=domains,
+        blocklist=blocklist,
+        anonymous=bool(args.anonymous or not (args.display_name or args.org or args.handle or args.github_handle or args.domain)),
+        display_name=args.display_name,
+        org=args.org,
+        handle=args.handle,
+        include_scrubbed_traces=bool(args.include_scrubbed_traces),
+        max_traces=int(args.max_traces),
+        github_handle=args.github_handle,
+        domain=args.domain,
+        domain_proof_mode=args.domain_proof_mode,
+        key_path=Path(args.key_path).expanduser() if args.key_path else None,
+        ssh_key_path=Path(args.ssh_key).expanduser() if args.ssh_key else None,
+        dry_run=bool(args.dry_run),
+        out_envelope_path=Path(args.save_envelope).expanduser() if args.save_envelope else None,
+    )
+    print(json.dumps(res, indent=2))
+    return 0
+
+
+def cmd_suite_v2(args: argparse.Namespace) -> int:
+    from . import multiturn_harness as MH
+
+    sub_argv = [args.suite_v2_action] + list(args.suite_v2_args or [])
+    return int(MH.main(sub_argv))
 
 
 def cmd_plot(args: argparse.Namespace) -> int:
@@ -708,6 +796,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p0 = sub.add_parser("audit", help="Run symmetric audit on local Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, and Grok Bot transcripts")
+    p0.add_argument("--auto", action="store_true", help="Auto-discover locally present coding-agent log directories")
     p0.add_argument("--claude", default="", help="Path to ~/.claude/projects")
     p0.add_argument("--codex", default="", help="Path to ~/.codex/sessions")
     p0.add_argument("--agy", default="", help="Path to ~/.gemini/antigravity/brain")
@@ -965,6 +1054,50 @@ def main(argv: list[str] | None = None) -> int:
     p24.add_argument("--tables", default="evidence/tables", help="Directory containing nerfaudit_v120_indices.json (and optional horvitz_thompson_recalibration.json)")
     p24.add_argument("--out", required=True, help="Output directory or direct .png/.svg file path")
     p24.set_defaults(func=cmd_reproduce_figures)
+
+    p25 = sub.add_parser(
+        "keygen",
+        help="Generate or inspect a local Ed25519 submitter keypair (zero-login cryptographic identity for direct submit)",
+    )
+    p25.add_argument("--key-path", default="", help="Path to submitter Ed25519 JSON key (default: ~/.config/nerfaudit/submitter_ed25519.json)")
+    p25.add_argument("--ssh-key", default="", help="Optional unencrypted OpenSSH ssh-ed25519 private key (e.g. ~/.ssh/id_ed25519) for GitHub SSH proof")
+    p25.add_argument("--force", action="store_true", help="Overwrite existing keypair at --key-path")
+    p25.set_defaults(func=cmd_keygen)
+
+    p26 = sub.add_parser(
+        "submit",
+        help="Zero-fork, login-less, cryptographically signed direct submission to nerfaudit.com/api/v1/submit (for humans & agents)",
+    )
+    p26.add_argument("--audit-dir", default="", help="Directory produced by `nerf-audit audit`")
+    p26.add_argument("--auto-audit", action="store_true", help="Auto-discover local agent logs, run audit, and submit directly in one step")
+    p26.add_argument("--out-audit-dir", default="", help="Working audit output directory when --auto-audit is set")
+    p26.add_argument("--suite-v2-dir", default="", help="Completed Suite v2 run directory containing suite_v2_summary.json")
+    p26.add_argument("--endpoint", default=DEFAULT_API_ENDPOINT, help="Direct submission API base URL (default: https://nerfaudit.com)")
+    p26.add_argument("--affiliation", choices=list(VALID_AFFILIATIONS), default="independent", help="COI affiliation attestation")
+    p26.add_argument("--domains", default="", help="Comma-separated work domains (auto-classified if omitted)")
+    p26.add_argument("--blocklist", default="", help="Comma-separated proprietary/company/project terms to block fail-closed")
+    p26.add_argument("--anonymous", action="store_true", help="Keep identity anonymous (ID_0_ANON_KEY Ed25519 keypair)")
+    p26.add_argument("--display-name", default="", help="Optional opt-in public display name")
+    p26.add_argument("--org", default="", help="Optional opt-in public org name")
+    p26.add_argument("--handle", default="", help="Optional opt-in public handle")
+    p26.add_argument("--github-handle", default="", help="Login-less ID_1_GITHUB_SSH proof verified via https://github.com/<user>.keys (zero OAuth/fork)")
+    p26.add_argument("--domain", default="", help="Login-less ID_2_DOMAIN_DNS proof via _nerfaudit.<domain> TXT or /.well-known/nerfaudit.json")
+    p26.add_argument("--domain-proof-mode", choices=["dns", "well-known"], default="dns", help="Domain verification mechanism when --domain is set")
+    p26.add_argument("--key-path", default="", help="Path to Ed25519 submitter key JSON")
+    p26.add_argument("--ssh-key", default="", help="Unencrypted OpenSSH ssh-ed25519 private key (auto-detects ~/.ssh/id_ed25519 with --github-handle)")
+    p26.add_argument("--include-scrubbed-traces", action="store_true", help="Attach fail-closed scrubbed traces (upgrades to TIER_2_ATTESTED_WITH_TRACES)")
+    p26.add_argument("--max-traces", type=int, default=10, help="Maximum scrubbed traces to attach")
+    p26.add_argument("--dry-run", action="store_true", help="Run all local verification, privacy, PoW, and Ed25519 signing checks without uploading")
+    p26.add_argument("--save-envelope", default="", help="Optional path to save the signed direct-submission JSON envelope")
+    p26.set_defaults(func=cmd_submit)
+
+    p27 = sub.add_parser(
+        "suite-v2",
+        help="Run NERFAudit Benchmark Suite v2 multi-turn stateful bio/ML stress harness (list, stage, run, cost-estimate)",
+    )
+    p27.add_argument("suite_v2_action", choices=["list", "stage", "run", "cost-estimate"])
+    p27.add_argument("suite_v2_args", nargs=argparse.REMAINDER)
+    p27.set_defaults(func=cmd_suite_v2)
 
     args = ap.parse_args(argv)
     return int(args.func(args))

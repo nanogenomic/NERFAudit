@@ -325,7 +325,7 @@ footer a:hover{color:var(--ink)}
 
       <div class="cta">
         <a class="btn primary" href="#observatory">Inspect the observatory <span class="arr">&darr;</span></a>
-        <a class="btn ghost" href="#publish">Fork &amp; index your audit <span class="arr">&rarr;</span></a>
+        <a class="btn ghost" href="#publish">Audit &amp; submit (no fork) <span class="arr">&rarr;</span></a>
         <a class="btn ghost" href="https://github.com/nanogenomic/NERFAudit/tree/main/evidence/figures" target="_blank" rel="noopener noreferrer">14 forensic figures <span class="arr">&nearr;</span></a>
       </div>
     </div>
@@ -552,20 +552,22 @@ footer a:hover{color:var(--ink)}
 
     <div class="term" id="publish">
       <div class="term-l">
-        <span class="label">Zero hosting · 2 steps</span>
-        <h3>Fork &amp; publish</h3>
-        <p>Keep 100% ownership in your own fork. Push an opted-in bundle (<code>--opt-in-observatory</code>) and the crawler verifies and indexes it within 6 hours. Delete your fork anytime to remove.</p>
+        <span class="label">Zero fork · Login-less · Agent-ready</span>
+        <h3>Audit &amp; submit directly</h3>
+        <p>No GitHub account, OAuth login, or fork required. <code>nerf-audit submit</code> solves an anti-spam PoW challenge, signs with Ed25519, runs a fail-closed PII gate, and verifies optional login-less identity: <b>ID_0</b> (anon Ed25519 key), <b>ID_1</b> (<code>github.com/&lt;user&gt;.keys</code> SSH sig), <b>ID_2</b> (DNS TXT <code>_nerfaudit.&lt;domain&gt;</code>), or <b>ID_3</b> (dual proof). Machine spec: <a href="/api/v1/spec">/api/v1/spec</a>.</p>
       </div>
-      <pre id="publish-code" tabindex="0"><span class="c"># 1  fork upstream and audit local transcripts offline</span>
-<span class="p">$ </span>gh repo fork nanogenomic/NERFAudit --clone &amp;&amp; cd NERFAudit &amp;&amp; pip install -e .
-<span class="p">$ </span>nerf-audit audit --claude ~/.claude/projects --codex ~/.codex/sessions --out ./my_audit
+      <pre id="publish-code" tabindex="0"><span class="c"># 1  install CLI and auto-discover local agent transcripts offline</span>
+<span class="p">$ </span>curl -fsSL https://nerfaudit.com/install.sh | bash
+<span class="p">$ </span>nerf-audit audit --auto --out ./my_audit
 
-<span class="c"># 2  bundle charts + domains + COI check, verify locally, and push to YOUR fork</span>
-<span class="p">$ </span>nerf-audit submit-prep --audit-dir ./my_audit --out-dir ./community_submissions \
-    --affiliation independent --blocklist "MyCompany,SecretProject" --opt-in-observatory --anonymous
-<span class="p">$ </span>nerf-audit verify-submission --submission ./community_submissions/&lt;slug&gt;
-<span class="p">$ </span>git add community_submissions/&lt;slug&gt; &amp;&amp; git commit -m "Add NERFAudit submission" &amp;&amp; git push
-<span class="g">  indexed automatically every 6h via GitHub compare API · zero PR merge required</span></pre>
+<span class="c"># 2  submit directly (anonymous Ed25519 key, or upgrade identity without OAuth)</span>
+<span class="p">$ </span>nerf-audit submit --audit-dir ./my_audit --affiliation independent \
+    --blocklist "MyCompany,SecretProject" --include-scrubbed-traces --anonymous
+<span class="c"># optional login-less identity upgrades (zero fork, zero tokens):</span>
+<span class="p">$ </span>nerf-audit submit --audit-dir ./my_audit --github-handle &lt;user&gt;      <span class="c"># ID_1 via github.com/&lt;user&gt;.keys</span>
+<span class="p">$ </span>nerf-audit submit --audit-dir ./my_audit --domain &lt;org.org&gt;           <span class="c"># ID_2 via _nerfaudit.&lt;org.org&gt; TXT</span>
+<span class="p">$ </span>nerf-audit submit --suite-v2-dir ./suite_v2_out                      <span class="c"># TIER_3 reproducible Suite v2 pack</span>
+<span class="g">  verified instantly at https://nerfaudit.com/api/v1/submit · federated GitHub fork crawl also supported</span></pre>
     </div>
   </div>
 </section>
@@ -575,7 +577,7 @@ footer a:hover{color:var(--ink)}
   <div class="wrap">
     <span>NERFAudit &middot; MIT License &middot; <a href="https://github.com/nanogenomic/NERFAudit" target="_blank" rel="noopener noreferrer">github.com/nanogenomic/NERFAudit</a></span>
     <span id="foot-meta">&nbsp;</span>
-    <span><a href="data/observatory.json">observatory.json</a> &middot; <a href="data/live_sandbox.json">live_sandbox.json</a> &middot; <a href="install.sh">install.sh</a></span>
+    <span><a href="data/observatory.json">observatory.json</a> &middot; <a href="data/live_sandbox.json">live_sandbox.json</a> &middot; <a href="api/v1/spec">api/v1/spec</a> &middot; <a href="install.sh">install.sh</a></span>
   </div>
 </footer>
 

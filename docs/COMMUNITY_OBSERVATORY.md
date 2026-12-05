@@ -117,7 +117,45 @@ Before writing a single byte to `--out`, `nerf-audit export-telemetry` stages th
 
 ---
 
-## 3. Submitting to `nerfaudit.com` via Tamper-Checked Fork & Pull Request (`v2`)
+## 3. Submitting to `nerfaudit.com` Without Forking (Login-Less Direct API — Recommended)
+
+Humans and autonomous agents can submit verified local audits or Suite v2 multi-turn benchmark runs directly to **`https://nerfaudit.com/api/v1/submit`** with **zero GitHub fork, zero GitHub account, zero OAuth login, and zero CAPTCHAs**:
+
+```bash
+# 1. Auto-discover local transcripts and audit offline
+nerf-audit audit --auto --out ./my_nerfaudit_out
+
+# 2. Preview locally with full verification + privacy scan (--dry-run)
+nerf-audit submit --audit-dir ./my_nerfaudit_out --affiliation independent --blocklist "MyOrg,MySecret" --dry-run
+
+# 3. Submit directly (anonymous Ed25519 keypair by default, or opt-in cryptographic identity)
+nerf-audit submit --audit-dir ./my_nerfaudit_out --affiliation independent --blocklist "MyOrg,MySecret"
+# Optional login-less identity upgrades (no OAuth tokens, no passwords):
+#   --github-handle <user>           -> ID_1_GITHUB_SSH verified against https://github.com/<user>.keys
+#   --domain <example.org>           -> ID_2_DOMAIN_DNS verified via _nerfaudit.<domain> TXT or /.well-known/nerfaudit.json
+#   --github-handle ... --domain ... -> ID_3_DUAL_VERIFIED (both anchors bound to the same Ed25519 key)
+#   --suite-v2-dir ./suite_v2_out    -> Submit verified Suite v2 multi-turn receipts directly (TIER_3_CI_REPRODUCED)
+```
+
+### Login-Less Security & Orthogonal Identity × Evidence Quality Tiers
+
+Every direct submission to `POST /api/v1/submit` passes 8 fail-closed gates inside the Cloudflare Worker (backed by Cloudflare D1):
+1. **Bounded payload (`<= 512 KiB`)** & strict JSON-only schema validation.
+2. **Single-use challenge nonce (`GET /api/v1/challenge`) + adaptive SHA-256 Proof-of-Work (`18` bits, ~0.2s client-side)** — stops automated spray spam and replay attacks without blocking headless coding agents.
+3. **Sliding-window rate limits** per salted-IP hash (`10/24h`) and per Ed25519 public key (`5/24h`) — raw IPs are never stored.
+4. **Ed25519 cryptographic envelope signature** verified via native Web Crypto `crypto.subtle.verify("Ed25519", ...)`.
+5. **Server-side fail-closed PII / secret / path scanner** (`422` rejection storing zero bytes if any email, API key, JWT, private IP, or `/home/`/`/Users/` path appears).
+6. **Code-tree SHA-256 integrity (`OFFICIAL_MANIFEST.json`)**, rate arithmetic consistency, and `IMPOSSIBLE_ZERO_NOISE_ANOMALY` forensics.
+7. **Live login-less Identity Assurance (`ID_0`..`ID_3`) + automated COI & Sybil screening**:
+   - `ID_0_ANON_KEY`: Persistent local Ed25519 keypair (`nerf-audit keygen`) — zero personal identity, unforgeable continuity.
+   - `ID_1_GITHUB_SSH`: Cryptographic Ed25519 signature matched against public `https://github.com/<user>.keys` + public GitHub profile age (`>= 30d` anti-Sybil) and AI-vendor COI check.
+   - `ID_2_DOMAIN_DNS`: DNS-over-HTTPS verification of `_nerfaudit.<domain>` TXT (`v=nerfaudit1; key=ed25519:<pubkey_b64>`) or `https://<domain>/.well-known/nerfaudit.json` + AI-vendor domain COI check.
+   - `ID_3_DUAL_VERIFIED`: Both `ID_1_GITHUB_SSH` and `ID_2_DOMAIN_DNS` verified on the same Ed25519 key.
+8. **Immutable cryptographic receipt** returned at `GET /api/v1/submissions/<id>` and surfaced via `GET /api/v1/observatory/live` (1-vote-per-key Sybil cap; machine-readable agent protocol spec at `GET /api/v1/spec`).
+
+---
+
+## 3B. Alternative: Submitting via Tamper-Checked Fork & Pull Request (`v2`)
 
 NERFAudit hosts a live, zero-backend aggregate observatory at **[https://nerfaudit.com](https://nerfaudit.com)** built directly from verified PR bundles under `community_submissions/<slug>/`.
 

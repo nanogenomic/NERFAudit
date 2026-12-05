@@ -26,22 +26,44 @@ curl -fsSL https://nerfaudit.com/install.sh | bash
 nerf-audit code-manifest
 ```
 
-### Step 2 — Run Local Symmetric Audit
+### Step 2 — Run Local Symmetric Audit (Auto-Discovered)
 
-Run only against the harnesses that exist on the user's machine:
+Auto-discover whichever local coding-agent harnesses exist on the user's machine (or pass explicit paths):
 
 ```bash
-nerf-audit audit \
-  --claude ~/.claude/projects \
-  --codex ~/.codex/sessions \
-  --agy ~/.gemini/antigravity/brain \
-  --pi ~/.pi/agent/sessions \
-  --hermes ~/.hermes \
-  --grok ~/.grok/sessions \
-  --out ./my_nerfaudit_out
+nerf-audit audit --auto --out ./my_nerfaudit_out
 ```
 
-### Step 3 — Ask User Preferences Before Bundling
+### Step 3 — Zero-Fork, Login-Less Direct Submission (Recommended Default)
+
+Users and agents no longer need a GitHub account, OAuth login, or GitHub fork. `nerf-audit submit` runs all local integrity/privacy checks, solves a short anti-spam SHA-256 proof-of-work challenge (`GET /api/v1/challenge`), signs the bundle with Ed25519, and posts directly to `https://nerfaudit.com/api/v1/submit`:
+
+| Identity Assurance Level (Login-Less) | CLI Flag | Server Verification (Zero OAuth) |
+|---|---|---|
+| `ID_0_ANON_KEY` (default) | `--anonymous` | Self-sovereign local Ed25519 keypair (`nerf-audit keygen`) |
+| `ID_1_GITHUB_SSH` | `--github-handle <user>` | Verifies Ed25519 sig against public `https://github.com/<user>.keys` + profile age/COI check |
+| `ID_2_DOMAIN_DNS` | `--domain <org.org>` | Verifies `_nerfaudit.<domain>` DNS TXT or `https://<domain>/.well-known/nerfaudit.json` |
+| `ID_3_DUAL_VERIFIED` | `--github-handle <user> --domain <org.org>` | Both cryptographic proofs verified for the same key |
+
+```bash
+# Always preview with --dry-run first and wait for user approval before uploading!
+nerf-audit submit \
+  --audit-dir ./my_nerfaudit_out \
+  --affiliation independent \
+  --blocklist "MyCompany,InternalProject,ClientName" \
+  --include-scrubbed-traces \
+  --dry-run
+
+# Once approved by the user, remove --dry-run to submit directly (or pass --suite-v2-dir for Suite v2 runs):
+nerf-audit submit \
+  --audit-dir ./my_nerfaudit_out \
+  --affiliation independent \
+  --blocklist "MyCompany,InternalProject,ClientName" \
+  --include-scrubbed-traces \
+  --github-handle <optional-github-user>
+```
+
+### Step 4 — Alternative: Fork & Federated Crawler Flow (Optional Legacy Path)
 
 Confirm these 4 choices with the user:
 1. **Attribution Tier:**

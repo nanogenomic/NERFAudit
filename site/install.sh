@@ -52,6 +52,11 @@ case ":${PATH}:" in
     ;;
 esac
 echo ""
-echo "Quickstart:"
-echo "  nerf-audit audit --claude ~/.claude/projects --codex ~/.codex/sessions --out ./my_audit"
-echo "  nerf-audit submit-prep --audit-dir ./my_audit --out-dir ./community_submissions --anonymous"
+echo "Quickstart (Zero-Fork, Login-Less Direct Audit & Submit):"
+echo "  nerf-audit audit --auto --out ./my_audit"
+echo "  nerf-audit submit --audit-dir ./my_audit --affiliation independent --blocklist 'MyOrg,MyProduct' --anonymous"
+echo ""
+echo "Optional Login-Less Identity Upgrade (no OAuth, no GitHub fork):"
+echo "  nerf-audit submit --audit-dir ./my_audit --github-handle <your-github>        # ID_1 via github.com/<user>.keys"
+echo "  nerf-audit submit --audit-dir ./my_audit --domain <your-domain>               # ID_2 via _nerfaudit.<domain> TXT"
+echo "  nerf-audit suite-v2 run --task all --harness pi --out ./suite_v2_out          # Multi-turn Suite v2 benchmark"

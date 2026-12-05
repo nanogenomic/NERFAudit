@@ -2,7 +2,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nerfaudit",
   "main": "worker/index.js",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-04",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
     "directory": "./site",
     "binding": "ASSETS"
