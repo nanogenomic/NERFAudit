@@ -12,6 +12,24 @@ community_submissions/<YYYY-MM>_<slug>/
 └── scrubbed_traces.jsonl    # Optional fail-closed scrubbed sample traces (upgrades to Tier 2)
 ```
 
+## Fork tiers
+
+The site lists three display tiers. `verified` is the official runner and grader. `custom-harness` is a fork that changed harness arms or receipt parsers and whose recorded evidence matches an official deterministic regrade (no LLM call). `excluded` is a grader/scoring change or a regrade mismatch. Opt-in forks in `verified` and `custom-harness` both count. A pack under `fork-features/<name>/` with `results.json`, `verify.py`, and `llm_judge/verdicts.json` is opted in, or point at it from `submission.json`:
+
+```json
+{
+  "observatory_opt_in": true,
+  "evidence_pack": "fork-features/omp-suite-v2-audit",
+  "llm_grader": {
+    "model": "devin/swe-2-1:high",
+    "version": "swe-2-1:high",
+    "rubric_sha256": "<64 hex of RUBRIC.md>"
+  }
+}
+```
+
+LLM verdicts stay labeled by grader. Do not combine Neon with another grader into one score.
+
 ## How to Submit Your Own Run
 
 See [`skills/nerf-audit-submit/SKILL.md`](../skills/nerf-audit-submit/SKILL.md) or [`docs/COMMUNITY_OBSERVATORY.md`](../docs/COMMUNITY_OBSERVATORY.md), or run:

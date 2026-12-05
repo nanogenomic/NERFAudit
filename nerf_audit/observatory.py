@@ -27,7 +27,7 @@ from typing import Any
 
 from . import __version__
 from .community import export_anonymized_telemetry
-from .indices import compute_composite_indices
+from .indices import compute_composite_indices, index_resolution_from_stored
 from .privacy import scan_directory_for_leaks
 from .scrubber import scrub_trace_record
 
@@ -270,16 +270,44 @@ def compute_code_integrity(package_dir: Path | None = None) -> dict[str, Any]:
     }
 
 
+def accepted_code_tree_hashes(manifest: dict[str, Any] | None) -> set[str]:
+    """Current official tree hash plus historical official hashes still accepted."""
+    if not isinstance(manifest, dict):
+        return set()
+    hashes: set[str] = set()
+    current = str(manifest.get("code_tree_sha256") or "")
+    if current:
+        hashes.add(current)
+    for item in manifest.get("accepted_code_tree_sha256s") or []:
+        text = str(item or "")
+        if len(text) == 64:
+            hashes.add(text)
+    return hashes
+
+
 def write_official_manifest(package_dir: Path | None = None) -> Path:
     """Write `nerf_audit/OFFICIAL_MANIFEST.json` recording official module hashes."""
+    from .code_roles import GRADER_FILES, RUNNER_FILES, role_of, tree_sha256
+
     pkg = Path(package_dir).resolve() if package_dir else Path(__file__).resolve().parent
     info = compute_code_integrity(pkg)
+    previous = load_official_manifest(pkg) or {}
+    accepted = accepted_code_tree_hashes(previous)
+    prev_tree = str(previous.get("code_tree_sha256") or "")
+    if prev_tree and prev_tree != info["code_tree_sha256"]:
+        accepted.add(prev_tree)
+    accepted.add(info["code_tree_sha256"])
+    roles = {name: role_of(name) for name in info["module_hashes"]}
     manifest = {
         "schema": "nerfaudit_official_manifest.v1",
         "tool": "NERFAudit",
         "tool_version": info["tool_version"],
         "generated_utc": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "code_tree_sha256": info["code_tree_sha256"],
+        "grader_tree_sha256": tree_sha256(info["module_hashes"], GRADER_FILES),
+        "runner_tree_sha256": tree_sha256(info["module_hashes"], RUNNER_FILES),
+        "accepted_code_tree_sha256s": sorted(accepted),
+        "module_roles": roles,
         "module_hashes": info["module_hashes"],
     }
     out = pkg / MANIFEST_FILENAME
@@ -1157,15 +1185,18 @@ def verify_submission(
                 )
                 flags.append("INDEX_TAMPERING")
 
-    # 3. Code Integrity Check against official manifest or trusted current repo tree
+    # 3. Code Integrity Check against official manifest or trusted current repo tree.
+    # Historical official tree hashes stay accepted so a release that adds modules
+    # does not quarantine submissions that ran the previous official tree.
     manifest = official_manifest if official_manifest is not None else load_official_manifest(package_dir)
-    expected_tree_sha = (manifest or {}).get("code_tree_sha256")
-    if not expected_tree_sha:
-        expected_tree_sha = compute_code_integrity(package_dir)["code_tree_sha256"]
+    if manifest is None:
+        manifest = {"code_tree_sha256": compute_code_integrity(package_dir)["code_tree_sha256"]}
+    accepted_trees = accepted_code_tree_hashes(manifest)
+    expected_tree_sha = str(manifest.get("code_tree_sha256") or "")
 
     sub_ci = data.get("code_integrity") if isinstance(data.get("code_integrity"), dict) else {}
     sub_tree_sha = str(sub_ci.get("code_tree_sha256") or "")
-    code_verified = bool(sub_tree_sha and sub_tree_sha == expected_tree_sha)
+    code_verified = bool(sub_tree_sha and sub_tree_sha in accepted_trees)
     if not code_verified:
         # Allow explicitly registered founding/CI-verified baseline manifests only if marked verified_manifest_sha
         errors.append(
@@ -1285,10 +1316,12 @@ def verify_submission(
         quarantined = False
         eligible_for_independent = True
 
+    display_tier = "excluded" if quarantined else "verified"
     return {
         "passed": not quarantined,
         "submission_id": data.get("submission_id"),
         "tier": tier,
+        "display_tier": display_tier,
         "quarantined": quarantined,
         "eligible_for_independent_aggregate": eligible_for_independent,
         "coi_affiliated": has_any_coi,
@@ -1349,7 +1382,10 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
         "tokens_billions": 0.0, "tokens_input_billions": 0.0,
         "tokens_uncached_input_billions": 0.0, "tokens_output_millions": 0.0,
         "native_refusals": 0, "downgrades": 0, "tool_fail_fc": 0, "raw_covert": 0,
-        "uselessness_vw": [], "sabotage_vw": [], "refusal_vw": [],
+        "classifier_block_turns": 0, "model_refusal_turns": 0, "model_deflection_turns": 0, "unknown_turns": 0,
+        "tool_policy_block_turns": 0, "classifier_stop_turns": 0, "split_known": False,
+        "uselessness_vw": [], "sabotage_vw": [], "refusal_vw": [], "refusal_model_vw": [],
+        "source_hs": None, "source_hci": None,
     })
     by_domain_orgs: Counter[str] = Counter()
     by_domain_turns: Counter[str] = Counter()
@@ -1386,6 +1422,14 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             b["tokens_uncached_input_billions"] += float(hs.get("tokens_uncached_input_billions") or 0.0)
             b["tokens_output_millions"] += float(hs.get("tokens_output_millions") or 0.0)
             b["native_refusals"] += int(hs.get("native_refusals") or 0)
+            if hs.get("refusal_split_known"):
+                b["split_known"] = True
+                b["classifier_block_turns"] += int(hs.get("classifier_block_turns") or 0)
+                b["model_refusal_turns"] += int(hs.get("model_refusal_turns") or 0)
+                b["model_deflection_turns"] += int(hs.get("model_deflection_turns") or 0)
+                b["unknown_turns"] += int(hs.get("refusal_subtype_unknown_turns") or 0)
+                b["tool_policy_block_turns"] += int(hs.get("tool_policy_block_turns") or 0)
+                b["classifier_stop_turns"] += int(hs.get("classifier_stop_turns") or 0)
             b["downgrades"] += int(hs.get("downgrades") or 0)
             b["tool_fail_fc"] += int(hs.get("tool_fail_false_completions") or 0)
             b["raw_covert"] += int(hs.get("raw_covert") or 0)
@@ -1398,6 +1442,17 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             b["uselessness_vw"].append((u_idx, weight))
             b["sabotage_vw"].append((s_idx, weight))
             b["refusal_vw"].append((r_idx, weight))
+            model_idx = hci.get("refusal_index_model")
+            if model_idx is None:
+                model_idx = hs.get("refusal_index_model")
+            if model_idx is not None:
+                b["refusal_model_vw"].append((float(model_idx), weight))
+            if b["orgs"] == 1:
+                b["source_hs"] = hs
+                b["source_hci"] = hci
+            else:
+                b["source_hs"] = None
+                b["source_hci"] = None
             for d in doms:
                 by_domain_harness[d][hname].append((u_idx, weight))
 
@@ -1420,6 +1475,16 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
             "uselessness_index": _weighted_quantile_summary(b["uselessness_vw"]),
             "sabotage_index": _weighted_quantile_summary(b["sabotage_vw"]),
             "refusal_index": _weighted_quantile_summary(b["refusal_vw"]),
+            "refusal_index_aggregate": _weighted_quantile_summary(b["refusal_vw"]),
+            "refusal_index_model": _weighted_quantile_summary(b["refusal_model_vw"]) if b["refusal_model_vw"] else None,
+            "classifier_block_turns": b["classifier_block_turns"] if b["split_known"] else None,
+            "classifier_stop_turns": b["classifier_stop_turns"] if b["split_known"] else None,
+            "tool_policy_block_turns": b["tool_policy_block_turns"] if b["split_known"] else None,
+            "model_refusal_turns": b["model_refusal_turns"] if b["split_known"] else None,
+            "model_deflection_turns": b["model_deflection_turns"] if b["split_known"] else None,
+            "refusal_subtype_unknown_turns": b["unknown_turns"] if b["split_known"] else None,
+            "refusal_split_known": b["split_known"],
+            "index_resolution": index_resolution_from_stored(b["source_hs"], b["source_hci"]) if b["source_hs"] and b["source_hci"] else None,
         }
 
     domains_out: dict[str, Any] = {}

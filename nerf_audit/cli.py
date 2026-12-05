@@ -728,6 +728,7 @@ def cmd_crawl_forks(args: argparse.Namespace) -> int:
         local_submissions_dir=Path(args.local_submissions).resolve() if args.local_submissions else None,
         out_path=Path(args.out).resolve() if args.out else None,
         max_forks=args.max_forks,
+        regrade_cache_path=Path(args.regrade_cache).resolve() if args.regrade_cache else None,
     )
     print(json.dumps({
         "schema": res["schema"],
@@ -1020,6 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
     p23.add_argument("--local-submissions", default="community_submissions", help="Optional local baseline submissions dir")
     p23.add_argument("--out", default="site/data/observatory.json", help="Output aggregate observatory JSON path")
     p23.add_argument("--max-forks", type=int, default=500, help="Maximum public forks to inspect per crawl")
+    p23.add_argument("--regrade-cache", default="", help="Cache official regrades by fork head SHA so unchanged forks are not regraded")
     p23.set_defaults(func=cmd_crawl_forks)
 
     p20 = sub.add_parser(

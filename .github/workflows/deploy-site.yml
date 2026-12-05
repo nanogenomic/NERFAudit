@@ -2,7 +2,9 @@ name: Crawl Forks & Deploy nerfaudit.com (Cloudflare Workers)
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    # Hourly. The crawl in this job writes site/data/observatory.json and the
+    # wrangler deploy below publishes that same working tree, not a stale artifact.
+    - cron: "0 * * * *"
   push:
     branches: [main]
     paths:
@@ -46,6 +48,14 @@ jobs:
           pip install -e .
           python3 benchmarks/verify_baseline_receipts.py
 
+      - name: Restore fork regrade cache (skip unchanged fork heads)
+        uses: actions/cache/restore@v4
+        with:
+          path: site/data/fork_regrade_cache.json
+          key: fork-regrade-${{ github.run_id }}
+          restore-keys: |
+            fork-regrade-
+
       - name: Crawl opted-in GitHub forks (zero-hosting federated verification)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,7 +65,15 @@ jobs:
             --base-branch main \
             --local-submissions community_submissions \
             --out site/data/observatory.json \
+            --regrade-cache site/data/fork_regrade_cache.json \
             --max-forks 500
+
+      - name: Save fork regrade cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: site/data/fork_regrade_cache.json
+          key: fork-regrade-${{ github.run_id }}
 
       - name: Fail-closed privacy scan on site/ before deploy
         run: nerf-audit privacy-check --dir site
@@ -99,6 +117,12 @@ jobs:
           p.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
           PY
             npx --yes wrangler d1 execute nerfaudit-submissions --remote --file=worker/schema.sql
+            PRAGMA_JSON="$(npx --yes wrangler d1 execute nerfaudit-submissions --remote --json --command "PRAGMA table_info(submissions);")"
+            python3 scripts/d1_additive_migrate.py --pragma-json "$PRAGMA_JSON" | python3 -c 'import json,sys,subprocess
+pending=json.load(sys.stdin).get("pending") or []
+for sql in pending:
+    subprocess.check_call(["npx","--yes","wrangler","d1","execute","nerfaudit-submissions","--remote","--command",sql])
+'
           fi
 
       - name: Deploy site/ + worker/ to Cloudflare Workers (nerfaudit.com)
