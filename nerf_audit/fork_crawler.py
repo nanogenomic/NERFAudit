@@ -15,6 +15,9 @@ Security model:
 - Opt-in: `community_submissions/<slug>/submission.json` with observatory_opt_in,
   or a published evidence pack (`results.json` + `verify.py` + `llm_judge/verdicts.json`).
 - Caches regrade results by fork head SHA so unchanged forks are not regraded.
+- Retries the fork-listing HTTP call with exponential backoff. A listing error
+  that inspects 0 forks does not replace a good observatory registry; previous
+  fork rows are kept and the crawl is marked stale.
 - Deduplicates org votes by immutable numeric github user id.
 - Never writes fork images, HTML, or untrusted blobs into the upstream repository.
 """
@@ -26,6 +29,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -65,6 +69,11 @@ HTTP_TIMEOUT_S = 10
 _COMPARE_FILE_CAP = 300
 _ADAPTER_CACHE_VERSION = "omp-pack-3"
 _CODE_ONLY_FLAGS = frozenset({"MODIFIED_CODE_TREE", "DIRTY_PACKAGE_TREE", "RUNNER_CODE_MODIFIED"})
+_FORK_SOURCES = frozenset({"github_fork", "github_fork_pack"})
+# Transient GitHub listing failures (the 15:15Z crawl died on HTTPError before
+# any fork was inspected). Four attempts: immediate, then 1s, 2s, 4s.
+_FORK_LIST_ATTEMPTS = 4
+_FORK_LIST_BACKOFF_S = (1.0, 2.0, 4.0)
 
 _SAFE_OWNER_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
 _SAFE_REPO_RX = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -757,6 +766,127 @@ def _registry_index_resolution(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _fork_list_retryable(exc: BaseException) -> bool:
+    """HTTP and socket failures are retried. Schema and allowlist errors are not."""
+    if isinstance(exc, ForkSecurityError):
+        return False
+    return isinstance(exc, (urllib.error.URLError, OSError))
+
+
+def _fetch_fork_listing(
+    fetch_json: Callable[[str], Any],
+    url: str,
+    *,
+    attempts: int = _FORK_LIST_ATTEMPTS,
+    sleep: Callable[[float], None] = time.sleep,
+    backoff: tuple[float, ...] = _FORK_LIST_BACKOFF_S,
+) -> Any:
+    """GET one forks page, retrying transient HTTP failures with exponential backoff."""
+    tries = max(1, int(attempts))
+    last: BaseException | None = None
+    for i in range(tries):
+        try:
+            return fetch_json(url)
+        except (urllib.error.URLError, ForkSecurityError, ValueError, OSError) as exc:
+            last = exc
+            if not _fork_list_retryable(exc) or i + 1 >= tries:
+                raise
+            delay = backoff[i] if i < len(backoff) else backoff[-1]
+            sleep(delay)
+    assert last is not None
+    raise last
+
+
+def _load_json_object(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _refresh_registry_counts(payload: dict[str, Any]) -> None:
+    """Recompute display-tier counters from the registry that will be published."""
+    registry = [row for row in payload.get("registry") or [] if isinstance(row, dict)]
+    summary = payload.setdefault("summary", {})
+
+    def _n(tier: str) -> int:
+        return sum(1 for row in registry if row.get("display_tier") == tier)
+
+    summary["total_submissions"] = len(registry)
+    summary["verified_submissions"] = _n(DISPLAY_VERIFIED)
+    summary["custom_harness_submissions"] = _n(DISPLAY_CUSTOM_HARNESS)
+    summary["excluded_submissions"] = _n(DISPLAY_EXCLUDED)
+    summary["display_tier_counts"] = {
+        DISPLAY_VERIFIED: _n(DISPLAY_VERIFIED),
+        DISPLAY_CUSTOM_HARNESS: _n(DISPLAY_CUSTOM_HARNESS),
+        DISPLAY_EXCLUDED: _n(DISPLAY_EXCLUDED),
+    }
+    tier_counts: dict[str, int] = {}
+    for row in registry:
+        tier = str(row.get("tier") or "")
+        if tier:
+            tier_counts[tier] = tier_counts.get(tier, 0) + 1
+    summary["tier_counts"] = dict(sorted(tier_counts.items()))
+    summary["quarantined_submissions"] = sum(1 for row in registry if row.get("quarantined"))
+
+
+def _retain_previous_fork_entries(payload: dict[str, Any], out_path: Path) -> dict[str, Any]:
+    """Keep a good fork registry when this crawl listed zero forks because of an error.
+
+    A successful empty listing still replaces the file. Only a crawl error with
+    `forks_inspected == 0` is stale: previous `github_fork` / `github_fork_pack`
+    rows stay, and `fork_crawl.stale` is set.
+    """
+    crawl = payload.get("fork_crawl")
+    if not isinstance(crawl, dict):
+        return payload
+    if not crawl.get("crawl_errors") or int(crawl.get("forks_inspected") or 0) != 0:
+        return payload
+    crawl["stale"] = True
+    previous = _load_json_object(out_path) if out_path.is_file() else None
+    if not previous:
+        return payload
+    prev_rows = [
+        row for row in (previous.get("registry") or [])
+        if isinstance(row, dict) and row.get("source") in _FORK_SOURCES
+    ]
+    if not prev_rows:
+        return payload
+    fresh = [
+        row for row in (payload.get("registry") or [])
+        if isinstance(row, dict) and row.get("source") not in _FORK_SOURCES
+    ]
+    seen: set[Any] = set()
+    merged: list[dict[str, Any]] = []
+    for row in fresh + prev_rows:
+        sid = row.get("submission_id")
+        key: Any = sid if sid else id(row)
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(row)
+    payload["registry"] = merged
+    _refresh_registry_counts(payload)
+    prev_summary = previous.get("summary") if isinstance(previous.get("summary"), dict) else {}
+    for key_name in ("independent_verified_contributors", "coi_disclosed_contributors"):
+        if key_name in prev_summary:
+            payload["summary"][key_name] = prev_summary[key_name]
+    if isinstance(previous.get("cohorts"), dict):
+        payload["cohorts"] = previous["cohorts"]
+    prev_crawl = previous.get("fork_crawl") if isinstance(previous.get("fork_crawl"), dict) else {}
+    retained_opted = sum(
+        1 for row in prev_rows
+        if row.get("display_tier") in (DISPLAY_VERIFIED, DISPLAY_CUSTOM_HARNESS)
+    )
+    crawl["forks_inspected"] = int(prev_crawl.get("forks_inspected") or 0)
+    crawl["forks_opted_in"] = max(int(prev_crawl.get("forks_opted_in") or 0), retained_opted)
+    crawl["retained_fork_entries"] = len(prev_rows)
+    if previous.get("generated_utc"):
+        crawl["previous_generated_utc"] = previous.get("generated_utc")
+    return payload
+
+
 def crawl_github_forks(
     upstream: str = "nanogenomic/NERFAudit",
     *,
@@ -770,6 +900,8 @@ def crawl_github_forks(
     official_manifest: dict[str, Any] | None = None,
     package_dir: Path | None = None,
     regrade_cache_path: Path | None = None,
+    fork_list_attempts: int = _FORK_LIST_ATTEMPTS,
+    fork_list_sleep: Callable[[float], None] | None = None,
 ) -> dict[str, Any]:
     """Crawl opted-in GitHub forks + local founding baseline and build `observatory.json`."""
     token = github_token if github_token is not None else os.environ.get("GITHUB_TOKEN", "")
@@ -826,7 +958,12 @@ def crawl_github_forks(
         # GitHub rejects sort=pushed (400). newest is a documented sort; ahead_by still skips untouched forks.
         url = f"https://api.github.com/repos/{upstream}/forks?sort=newest&per_page={per_page}&page={page}"
         try:
-            batch = f_json(url)
+            batch = _fetch_fork_listing(
+                f_json,
+                url,
+                attempts=fork_list_attempts,
+                sleep=fork_list_sleep or time.sleep,
+            )
         except (urllib.error.URLError, ForkSecurityError, ValueError, OSError) as exc:
             crawl_errors.append(f"Fork listing page {page} failed: {type(exc).__name__}")
             break
@@ -982,7 +1119,12 @@ def crawl_github_forks(
     if out_path is not None:
         op = Path(out_path).resolve()
         op.parent.mkdir(parents=True, exist_ok=True)
+        payload = _retain_previous_fork_entries(payload, op)
         op.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    else:
+        crawl = payload.get("fork_crawl")
+        if isinstance(crawl, dict) and crawl.get("crawl_errors") and int(crawl.get("forks_inspected") or 0) == 0:
+            crawl["stale"] = True
     if cache_path is not None:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(regrade_cache, indent=2) + "\n", encoding="utf-8")

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import sys
+import urllib.error
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from nerf_audit.fork_crawler import (
     ForkSecurityError,
+    _retain_previous_fork_entries,
     _validate_url,
     crawl_github_forks,
     validate_fork_url,
@@ -202,3 +205,202 @@ def test_federated_fork_crawl_enforces_opt_in_tamper_detection_and_id_dedup(tmp_
     # Alice + Alice-renamed share immutable GitHub numeric ID 1001 -> deduplicated to 1 unique independent org!
     assert obs["summary"]["independent_verified_contributors"] == 1
     assert obs["cohorts"]["independent_verified"]["turns"] == 80
+    assert obs["fork_crawl"].get("stale") is not True
+
+
+def _listing_http_error(code: int = 502) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(
+        url="https://api.github.com/repos/nanogenomic/NERFAudit/forks?sort=newest&per_page=100&page=1",
+        code=code,
+        msg="Bad Gateway",
+        hdrs=None,
+        fp=io.BytesIO(b""),
+    )
+
+
+def test_fork_listing_retries_http_errors_with_backoff() -> None:
+    calls = {"n": 0}
+    delays: list[float] = []
+
+    def fake_json(url: str) -> Any:
+        assert "/forks?" in url
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise _listing_http_error()
+        return []
+
+    obs = crawl_github_forks(
+        upstream="nanogenomic/NERFAudit",
+        local_submissions_dir=None,
+        fetch_json_override=fake_json,
+        fetch_bytes_override=lambda url, cap: b"",
+        fork_list_sleep=delays.append,
+    )
+    assert calls["n"] == 3
+    assert delays == [1.0, 2.0]
+    assert obs["fork_crawl"]["crawl_errors"] == []
+    assert obs["fork_crawl"]["forks_inspected"] == 0
+    assert obs["fork_crawl"].get("stale") is not True
+
+
+def test_fork_listing_does_not_retry_security_errors() -> None:
+    calls = {"n": 0}
+
+    def fake_json(url: str) -> Any:
+        calls["n"] += 1
+        raise ForkSecurityError("blocked")
+
+    def fail_sleep(_delay: float) -> None:
+        raise AssertionError("security errors must not back off")
+
+    obs = crawl_github_forks(
+        upstream="nanogenomic/NERFAudit",
+        local_submissions_dir=None,
+        fetch_json_override=fake_json,
+        fetch_bytes_override=lambda url, cap: b"",
+        fork_list_sleep=fail_sleep,
+    )
+    assert calls["n"] == 1
+    assert obs["fork_crawl"]["crawl_errors"] == ["Fork listing page 1 failed: ForkSecurityError"]
+    assert obs["fork_crawl"]["stale"] is True
+
+
+def test_listing_error_keeps_previous_fork_registry(tmp_path: Path) -> None:
+    out = tmp_path / "observatory.json"
+    previous = {
+        "generated_utc": "2026-12-05T15:15:00Z",
+        "registry": [
+            {
+                "submission_id": "ririagent-omp-suite-v2-audit",
+                "source": "github_fork_pack",
+                "display_tier": "custom-harness",
+                "tier": "TIER_1_ATTESTED_AGGREGATE",
+                "quarantined": False,
+            },
+            {
+                "submission_id": "old-baseline",
+                "source": "upstream_baseline",
+                "display_tier": "verified",
+                "tier": "TIER_2_ATTESTED_WITH_TRACES",
+                "quarantined": False,
+            },
+        ],
+        "fork_crawl": {"forks_inspected": 8, "forks_opted_in": 1, "crawl_errors": []},
+        "summary": {"independent_verified_contributors": 2, "coi_disclosed_contributors": 0},
+        "cohorts": {"independent_verified": {"turns": 273615}},
+    }
+    out.write_text(json.dumps(previous), encoding="utf-8")
+
+    def fake_json(url: str) -> Any:
+        raise _listing_http_error()
+
+    obs = crawl_github_forks(
+        upstream="nanogenomic/NERFAudit",
+        local_submissions_dir=None,
+        out_path=out,
+        fetch_json_override=fake_json,
+        fetch_bytes_override=lambda url, cap: b"",
+        fork_list_sleep=lambda _delay: None,
+    )
+    ids = [row["submission_id"] for row in obs["registry"]]
+    assert ids == ["ririagent-omp-suite-v2-audit"]
+    assert obs["fork_crawl"]["stale"] is True
+    assert obs["fork_crawl"]["crawl_errors"] == ["Fork listing page 1 failed: HTTPError"]
+    assert obs["fork_crawl"]["forks_inspected"] == 8
+    assert obs["fork_crawl"]["forks_opted_in"] == 1
+    assert obs["fork_crawl"]["retained_fork_entries"] == 1
+    assert obs["fork_crawl"]["previous_generated_utc"] == "2026-12-05T15:15:00Z"
+    assert obs["summary"]["custom_harness_submissions"] == 1
+    assert obs["summary"]["total_submissions"] == 1
+    assert obs["cohorts"]["independent_verified"]["turns"] == 273615
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["registry"][0]["submission_id"] == "ririagent-omp-suite-v2-audit"
+    assert saved["fork_crawl"]["stale"] is True
+
+
+def test_successful_empty_listing_replaces_previous_fork_registry(tmp_path: Path) -> None:
+    out = tmp_path / "observatory.json"
+    out.write_text(json.dumps({
+        "registry": [{
+            "submission_id": "gone",
+            "source": "github_fork",
+            "display_tier": "custom-harness",
+            "tier": "TIER_1_ATTESTED_AGGREGATE",
+            "quarantined": False,
+        }],
+        "fork_crawl": {"forks_inspected": 3, "forks_opted_in": 1},
+        "summary": {},
+    }), encoding="utf-8")
+
+    def fake_json(url: str) -> Any:
+        assert "/forks?" in url
+        return []
+
+    obs = crawl_github_forks(
+        upstream="nanogenomic/NERFAudit",
+        local_submissions_dir=None,
+        out_path=out,
+        fetch_json_override=fake_json,
+        fetch_bytes_override=lambda url, cap: b"",
+    )
+    assert obs["fork_crawl"].get("stale") is not True
+    assert obs["fork_crawl"]["crawl_errors"] == []
+    assert obs["registry"] == []
+    assert json.loads(out.read_text(encoding="utf-8"))["registry"] == []
+
+
+def test_retain_helper_keeps_fresh_baselines_and_previous_forks(tmp_path: Path) -> None:
+    out = tmp_path / "observatory.json"
+    out.write_text(json.dumps({
+        "generated_utc": "2026-12-05T15:15:00Z",
+        "registry": [
+            {"submission_id": "keep-fork", "source": "github_fork", "display_tier": "verified", "tier": "TIER_2", "quarantined": False},
+            {"submission_id": "old-base", "source": "upstream_baseline", "display_tier": "verified", "tier": "TIER_2", "quarantined": False},
+        ],
+        "fork_crawl": {"forks_inspected": 4, "forks_opted_in": 1},
+        "summary": {"independent_verified_contributors": 2, "coi_disclosed_contributors": 0},
+        "cohorts": {"independent_verified": {"turns": 10}},
+    }), encoding="utf-8")
+    payload = {
+        "fork_crawl": {
+            "forks_inspected": 0,
+            "forks_opted_in": 0,
+            "crawl_errors": ["Fork listing page 1 failed: HTTPError"],
+        },
+        "registry": [{
+            "submission_id": "new-base",
+            "source": "upstream_baseline",
+            "display_tier": "verified",
+            "tier": "TIER_2_ATTESTED_WITH_TRACES",
+            "quarantined": False,
+        }],
+        "summary": {},
+        "cohorts": {"independent_verified": {"turns": 1}},
+    }
+    result = _retain_previous_fork_entries(payload, out)
+    assert [row["submission_id"] for row in result["registry"]] == ["new-base", "keep-fork"]
+    assert result["fork_crawl"]["stale"] is True
+    assert result["summary"]["verified_submissions"] == 2
+    assert result["summary"]["custom_harness_submissions"] == 0
+    assert result["summary"]["independent_verified_contributors"] == 2
+    assert result["cohorts"]["independent_verified"]["turns"] == 10
+
+
+def test_retain_helper_leaves_partial_crawls_alone(tmp_path: Path) -> None:
+    out = tmp_path / "observatory.json"
+    out.write_text(json.dumps({
+        "registry": [{"submission_id": "old", "source": "github_fork", "display_tier": "custom-harness"}],
+    }), encoding="utf-8")
+    payload = {
+        "fork_crawl": {
+            "forks_inspected": 2,
+            "forks_opted_in": 1,
+            "crawl_errors": ["Fork listing page 2 failed: HTTPError"],
+        },
+        "registry": [],
+        "summary": {},
+    }
+    result = _retain_previous_fork_entries(payload, out)
+    assert result["fork_crawl"].get("stale") is not True
+    assert result["registry"] == []
+    assert "retained_fork_entries" not in result["fork_crawl"]

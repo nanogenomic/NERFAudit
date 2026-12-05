@@ -44,3 +44,90 @@ jobs:
           grep -q '"alert_files": 0' /tmp/head_check.json
       - name: Fail-closed zero-leak privacy gate
         run: nerf-audit privacy-check --dir .
+
+  # Status check name: "NERFAudit CI / workflow-lint-and-deploy-dry-run"
+  # Stable job name so it can be added to the main branch ruleset.
+  workflow-lint-and-deploy-dry-run:
+    name: workflow-lint-and-deploy-dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository (SHA-1 and SHA-256 Git compatible)
+        run: |
+          git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          if git fetch --depth 1 origin "${GITHUB_SHA}"; then
+            git checkout FETCH_HEAD
+          else
+            git fetch --depth 1 origin "${GITHUB_REF}"
+            git checkout FETCH_HEAD
+          fi
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install NERFAudit with dev dependencies
+        run: pip install -e ".[dev]" pyyaml
+
+      - name: Lint every GitHub Actions workflow
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          import yaml
+          root = Path(".github/workflows")
+          files = sorted(root.glob("*.yml")) + sorted(root.glob("*.yaml"))
+          if not files:
+              sys.exit("no workflow files")
+          for path in files:
+              yaml.safe_load(path.read_text(encoding="utf-8"))
+              print("parsed", path)
+          PY
+          version=1.7.7
+          curl -fsSL -o /tmp/actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz"
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -color
+
+      - name: Deploy dry-run (crawl-forks and privacy scan, no wrangler)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cp -a site "$work/site"
+          nerf-audit crawl-forks \
+            --upstream "${GITHUB_REPOSITORY}" \
+            --base-branch main \
+            --local-submissions community_submissions \
+            --out "$work/site/data/observatory.json" \
+            --regrade-cache "$work/fork_regrade_cache.json" \
+            --max-forks 500
+          nerf-audit privacy-check --dir "$work/site"
+          python3 - "$work/site/data/observatory.json" <<'PY'
+          import json, sys
+          data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          crawl = data.get("fork_crawl") or {}
+          errors = list(crawl.get("crawl_errors") or [])
+          inspected = int(crawl.get("forks_inspected") or 0)
+          if crawl.get("stale") or (errors and inspected == 0):
+              print("deploy dry-run: fork listing failed and the crawl is stale")
+              print(json.dumps(crawl, indent=2))
+              sys.exit(1)
+          wanted = "ririagent-omp-suite-v2-audit"
+          row = next((r for r in data.get("registry") or [] if r.get("submission_id") == wanted), None)
+          if row is None:
+              print("deploy dry-run: registry has no", wanted)
+              print(json.dumps({"forks_inspected": inspected, "forks_opted_in": crawl.get("forks_opted_in")}, indent=2))
+              sys.exit(1)
+          if row.get("display_tier") != "custom-harness":
+              print("deploy dry-run:", wanted, "display_tier", row.get("display_tier"), "flags", row.get("flags"))
+              sys.exit(1)
+          print(json.dumps({
+              "forks_inspected": inspected,
+              "forks_opted_in": crawl.get("forks_opted_in"),
+              "submission_id": wanted,
+              "display_tier": row.get("display_tier"),
+          }, indent=2))
+          PY
