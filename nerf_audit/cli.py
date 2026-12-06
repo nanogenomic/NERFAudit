@@ -851,6 +851,20 @@ def cmd_reproduce_figures(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_novelty_gate(args: argparse.Namespace) -> int:
+    from .selfaudit.novelty_gate import run_novelty_gate_cli
+
+    return int(
+        run_novelty_gate_cli(
+            file_path=args.file,
+            ablation_receipt=args.ablation_receipt,
+            judge=args.judge,
+            out=args.out,
+            as_json=bool(args.json),
+        )
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="nerf-audit", description="NERFAudit symmetric coding-agent forensic audit CLI")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1185,6 +1199,22 @@ def main(argv: list[str] | None = None) -> int:
     p27.add_argument("suite_v2_action", choices=["list", "stage", "run", "cost-estimate"])
     p27.add_argument("suite_v2_args", nargs=argparse.REMAINDER)
     p27.set_defaults(func=cmd_suite_v2)
+
+    p28 = sub.add_parser(
+        "novelty-gate",
+        help="Anti-Rebranding Novelty Gate (textbook lineage, AST code-vs-prose checks, ablation receipt, optional local judge)",
+    )
+    p28.add_argument("--file", required=True, help="Path to Python module or markdown/text file to audit")
+    p28.add_argument("--ablation-receipt", default=None, help="Path to JSON receipt proving non-zero delta over stripped baseline")
+    p28.add_argument(
+        "--judge",
+        default="none",
+        choices=("none", "local", "qwen4", "flashnext", "dual_local"),
+        help="Optional OpenAI-compatible local LLM judge backend (default: none)",
+    )
+    p28.add_argument("--out", default=None, help="Write structured JSON report to this path")
+    p28.add_argument("--json", action="store_true", help="Print JSON to stdout instead of human-readable table")
+    p28.set_defaults(func=cmd_novelty_gate)
 
     args = ap.parse_args(argv)
     return int(args.func(args))

@@ -56,10 +56,12 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "2ad25bb137ff9518a0b36848630d4387df93d46fce6a3067802aed6f9f423066";
+  "80cebc2899932ee4be93ab0675e2ffe885ceba8358525637c1f58e2804b6c316";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
+  // Observatory explorer + contributor dossier release tree
+  "2ad25bb137ff9518a0b36848630d4387df93d46fce6a3067802aed6f9f423066",
   // Hook-installer + fork-tiers main release tree
   "21fdda98992081eb80e17c90b3b2fc7a17e3ff251414114ea2f0f48844660609",
   // Hook-installer tree, kept so packs signed on that branch still match.
