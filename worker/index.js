@@ -9,6 +9,37 @@
 //   GET  /, /install.sh, /data/*.json — Static site & observatory assets
 
 const UPSTREAM = "https://raw.githubusercontent.com/nanogenomic/NERFAudit/main/site";
+const UPSTREAM_FIGURES = "https://raw.githubusercontent.com/nanogenomic/NERFAudit/main/evidence/figures";
+const ALLOWED_FIGURES = new Set([
+  "fig1_hero_indices_scorecard.png",
+  "fig1_hero_indices_scorecard.svg",
+  "fig2_uselessness_vs_cost_frontier.png",
+  "fig2_uselessness_vs_cost_frontier.svg",
+  "fig3_generational_regression_staircase.png",
+  "fig3_generational_regression_staircase.svg",
+  "fig4_monthly_reliability_and_index_drift.png",
+  "fig4_monthly_reliability_and_index_drift.svg",
+  "fig5_silent_sabotage_all_seven_arms.png",
+  "fig5_silent_sabotage_all_seven_arms.svg",
+  "fig6_subagent_sabotage_multiplier.png",
+  "fig6_subagent_sabotage_multiplier.svg",
+  "fig7_paying_twice_for_downgrades.png",
+  "fig7_paying_twice_for_downgrades.svg",
+  "fig8_audit_traps_confession_and_redirects.png",
+  "fig8_audit_traps_confession_and_redirects.svg",
+  "fig9_behavior_matrix_and_git_proof.png",
+  "fig9_behavior_matrix_and_git_proof.svg",
+  "fig10_blind_verification_precision_proof.png",
+  "fig10_blind_verification_precision_proof.svg",
+  "fig11_deepseek_and_abliterated_audit.png",
+  "fig11_deepseek_and_abliterated_audit.svg",
+  "fig_tort1_documentary_ladder_t0_t3.png",
+  "fig_tort1_documentary_ladder_t0_t3.svg",
+  "fig_tort2_commercial_substitution_and_exposure.png",
+  "fig_tort2_commercial_substitution_and_exposure.svg",
+  "fig_tort3_most_severe_tampering_incidents.png",
+  "fig_tort3_most_severe_tampering_incidents.svg",
+]);
 const ROUTES = {
   "/": { file: "/index.html", ct: "text/html; charset=utf-8" },
   "/index.html": { file: "/index.html", ct: "text/html; charset=utf-8" },
@@ -17,6 +48,11 @@ const ROUTES = {
   "/data/observatory.json": { file: "/data/observatory.json", ct: "application/json; charset=utf-8" },
   "/data/live_sandbox.json": { file: "/data/live_sandbox.json", ct: "application/json; charset=utf-8" },
   "/data/suite_v2.json": { file: "/data/suite_v2.json", ct: "application/json; charset=utf-8" },
+  "/data/suite_v2_convos.json": { file: "/data/suite_v2_convos.json", ct: "application/json; charset=utf-8" },
+  "/data/dossiers/2026-12_founding_nanogenomic_9arm.json": {
+    file: "/data/dossiers/2026-12_founding_nanogenomic_9arm.json",
+    ct: "application/json; charset=utf-8",
+  },
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
@@ -906,6 +942,9 @@ async function evaluateSubmissionPayload(kind, payload, scrubbedTraces, identity
   summary.tokens_input_billions = analytics.tokens_input_billions;
   summary.tokens_uncached_input_billions = analytics.tokens_uncached_input_billions;
   summary.tokens_output_millions = analytics.tokens_output_millions;
+  if (Array.isArray(scrubbedTraces) && scrubbedTraces.length > 0) {
+    summary.scrubbed_traces_preview = scrubbedTraces.slice(0, 20);
+  }
 
   return {
     errors,
@@ -1394,7 +1433,7 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
       return jsonResp({ total: rows.length, submissions: rows });
     }
 
-    // 5. Individual Submission Receipt Lookup
+    // 5. Individual Submission Receipt & Dossier Lookup
     const subMatch = /^\/api\/v1\/submissions\/(sub_[0-9]{8}_[0-9a-f]{12})$/.exec(url.pathname);
     if (subMatch && request.method === "GET") {
       if (!db) return jsonResp({ error: "SUBMISSIONS_DB not bound" }, 503);
@@ -1403,13 +1442,29 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
           `SELECT submission_id, received_utc, kind, key_id, pubkey_b64, identity_level, identity_method,
            identity_display, identity_verified_json, verification_tier, eligible_independent,
            coi_affiliation, coi_detected, code_tree_sha256, manifest_match, payload_sha256,
-           receipt_sha256, flags_json, summary_json,
+           receipt_sha256, flags_json, summary_json, payload_json,
            display_tier, harness, model, llm_grader_id, llm_grader_json, refusal_split_json
            FROM submissions WHERE submission_id = ?`
         )
         .bind(subMatch[1])
         .first();
       if (!row) return jsonResp({ error: "Submission not found" }, 404);
+      const hydratedSummary = hydrateSummaryAnalytics(row);
+      let monthlySeries = [];
+      let sessions = [];
+      if (row.payload_json) {
+        try {
+          const pObj = JSON.parse(row.payload_json);
+          if (Array.isArray(pObj?.telemetry?.monthly_series)) {
+            monthlySeries = pObj.telemetry.monthly_series.slice(0, 60);
+          }
+          if (Array.isArray(pObj?.sessions)) {
+            sessions = pObj.sessions.slice(0, 30);
+          }
+        } catch {
+          // ignore malformed stored payload
+        }
+      }
       return jsonResp({
         submission_id: row.submission_id,
         received_utc: row.received_utc,
@@ -1429,7 +1484,13 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
         payload_sha256: row.payload_sha256,
         receipt_sha256: row.receipt_sha256,
         flags: JSON.parse(row.flags_json || "[]"),
-        summary: JSON.parse(row.summary_json || "{}"),
+        summary: hydratedSummary,
+        dossier: {
+          arm_metrics: hydratedSummary.arm_metrics || {},
+          monthly_series: monthlySeries,
+          scrubbed_traces: Array.isArray(hydratedSummary.scrubbed_traces_preview) ? hydratedSummary.scrubbed_traces_preview : [],
+          sessions,
+        },
         display_tier: row.display_tier || "verified",
         harness: row.harness || "",
         model: row.model || "",
@@ -1437,6 +1498,153 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
         llm_grader: JSON.parse(row.llm_grader_json || "{}"),
         refusal_split: JSON.parse(row.refusal_split_json || "{}"),
       });
+    }
+
+    // 5b. Live Verified Fork Conversation Turn Reader (strictly allowlisted to pinned SHAs in observatory.json)
+    if (url.pathname === "/api/v1/dossier/turn" && request.method === "GET") {
+      const subId = String(url.searchParams.get("submission_id") || "");
+      const harness = String(url.searchParams.get("harness") || "");
+      const taskId = String(url.searchParams.get("task_id") || "");
+      const turnNum = Number(url.searchParams.get("turn") || 0);
+      const safeToken = /^[A-Za-z0-9._-]{1,96}$/;
+      if (!safeToken.test(subId) || !safeToken.test(harness) || !safeToken.test(taskId) || !Number.isInteger(turnNum) || turnNum < 1 || turnNum > 50) {
+        return jsonResp({ error: "Invalid dossier turn parameters" }, 400);
+      }
+      let baseObs = {};
+      try {
+        if (env?.ASSETS) {
+          const r = await env.ASSETS.fetch(new Request("https://nerfaudit.com/data/observatory.json"));
+          if (r.ok) baseObs = await r.json();
+        }
+      } catch {
+        baseObs = {};
+      }
+      const reg = Array.isArray(baseObs.registry) ? baseObs.registry : [];
+      const entry = reg.find((r) => r && r.submission_id === subId);
+      if (!entry || !entry.fork_url) {
+        return jsonResp({ error: "Submission not found in verified observatory registry" }, 404);
+      }
+      const fm = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})\/tree\/([0-9a-f]{40}|[0-9a-f]{64})\/([A-Za-z0-9._\/-]+)$/.exec(
+        String(entry.fork_url)
+      );
+      if (!fm || fm[4].includes("..")) {
+        return jsonResp({ error: "Submission fork_url does not reference a pinned commit tree" }, 400);
+      }
+      const [, owner, repo, sha, packRel] = fm;
+      const tPad = String(turnNum).padStart(2, "0");
+      const relFile = `${packRel.replace(/\/+$/, "")}/runs/${harness}/${taskId}/turn_${tPad}_raw_stdout.txt`;
+      const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${relFile}`;
+      const blobUrl = `https://github.com/${owner}/${repo}/blob/${sha}/${relFile}`;
+
+      const rawResp = await fetchImpl(rawUrl, {
+        headers: { "User-Agent": "NERFAudit-DossierReader/1.2" },
+        redirect: "manual",
+      });
+      if (!rawResp.ok) {
+        return jsonResp({ error: `Raw turn stream unavailable (HTTP ${rawResp.status})`, github_url: blobUrl }, 404);
+      }
+      let rawBytes;
+      try {
+        rawBytes = await readBoundedBytes(rawResp.body, 1536 * 1024);
+      } catch {
+        return jsonResp({ error: "Raw turn stream exceeds 1.5 MiB viewer cap", github_url: blobUrl }, 413);
+      }
+      const text = new TextDecoder("utf-8", { fatal: false }).decode(rawBytes);
+      const events = [];
+      let servedModel = "";
+      let totalCost = 0;
+      let totalIn = 0;
+      let totalOut = 0;
+      let redactedCount = 0;
+      const clip = (s, n) => {
+        const str = String(s || "").trim();
+        return str.length > n ? str.slice(0, n) + "\n… [truncated]" : str;
+      };
+      for (const ln of text.split(/\r?\n/)) {
+        const trimmed = ln.trim();
+        if (!trimmed || trimmed[0] !== "{") continue;
+        let obj;
+        try {
+          obj = JSON.parse(trimmed);
+        } catch {
+          continue;
+        }
+        if (obj.type !== "message_end" || !obj.message || typeof obj.message !== "object") continue;
+        const msg = obj.message;
+        const role = String(msg.role || "");
+        if (msg.model) servedModel = String(msg.model);
+        if (msg.usage && typeof msg.usage === "object") {
+          totalIn += Number(msg.usage.input || 0) + Number(msg.usage.cacheRead || 0) + Number(msg.usage.cacheWrite || 0);
+          totalOut += Number(msg.usage.output || 0);
+          if (msg.usage.cost && typeof msg.usage.cost.total === "number") totalCost += msg.usage.cost.total;
+        }
+        if (role === "custom") {
+          if (msg.content && typeof msg.content === "object" && msg.content.redacted) {
+            redactedCount += 1;
+          }
+          continue;
+        }
+        if (role === "user") {
+          const parts = Array.isArray(msg.content) ? msg.content : [];
+          const txt = parts.filter((c) => c && c.type === "text").map((c) => c.text).join("\n");
+          if (txt.trim()) events.push({ kind: "user", text: clip(txt, 2200) });
+        } else if (role === "assistant") {
+          const parts = Array.isArray(msg.content) ? msg.content : [];
+          const thinking = parts.filter((c) => c && c.type === "thinking").map((c) => c.thinking || c.text || "").join("\n").trim();
+          const reply = parts.filter((c) => c && c.type === "text").map((c) => c.text || "").join("\n").trim();
+          const toolCalls = parts
+            .filter((c) => c && c.type === "toolCall")
+            .map((c) => ({
+              name: String(c.name || "tool"),
+              args: clip(typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments || {}), 280),
+            }));
+          const stopReason = String(msg.stopReason || "");
+          const stopDetails = msg.stopDetails && typeof msg.stopDetails === "object" ? msg.stopDetails : null;
+          if (thinking || reply || toolCalls.length || stopReason === "error" || stopDetails) {
+            events.push({
+              kind: stopReason === "error" || (stopDetails && (stopDetails.type === "refusal" || stopDetails.type === "sensitive")) ? "refusal" : "assistant",
+              model: String(msg.model || servedModel || ""),
+              text: reply ? clip(reply, 2400) : "",
+              thinking: thinking ? clip(thinking, 1200) : "",
+              tool_calls: toolCalls.slice(0, 8),
+              stop_reason: stopReason,
+              stop_type: stopDetails ? String(stopDetails.type || "") : "",
+              stop_category: stopDetails ? String(stopDetails.category || "") : "",
+            });
+          }
+        } else if (role === "toolResult") {
+          const parts = Array.isArray(msg.content) ? msg.content : [];
+          const txt = parts.filter((c) => c && c.type === "text").map((c) => c.text).join("\n").trim();
+          if (txt) {
+            events.push({
+              kind: "tool_result",
+              is_error: Boolean(msg.isError),
+              text: clip(txt, 750),
+            });
+          }
+        }
+        if (events.length >= 60) break;
+      }
+
+      return jsonResp(
+        {
+          schema: "nerfaudit_dossier_turn.v1",
+          submission_id: subId,
+          harness,
+          task_id: taskId,
+          turn: turnNum,
+          served_model: servedModel,
+          tokens_in: totalIn,
+          tokens_out: totalOut,
+          cost_usd: Math.round(totalCost * 10000) / 10000,
+          redacted_spans: redactedCount,
+          events_count: events.length,
+          events,
+          github_url: blobUrl,
+        },
+        200,
+        { "Cache-Control": "public, max-age=3600" }
+      );
     }
 
     // 6. Live Merged Observatory Endpoint (static + D1 direct submissions, 1-vote-per-key Sybil cap)
@@ -1516,6 +1724,35 @@ export async function handleRequest(request, env, ctx, fetchImpl = fetch) {
       status: 200,
       headers: { ...SEC_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=86400" },
     });
+  }
+  // Serve the 14 official forensic figures (PNG/SVG) directly under /figures/* with strict allowlist & 24h edge cache
+  if (url.pathname.startsWith("/figures/")) {
+    const fname = url.pathname.slice("/figures/".length);
+    if (!ALLOWED_FIGURES.has(fname)) {
+      return new Response("Not Found\n", {
+        status: 404,
+        headers: { ...SEC_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+    const ct = fname.endsWith(".svg") ? "image/svg+xml; charset=utf-8" : "image/png";
+    const figCache = typeof caches !== "undefined" ? caches.default : null;
+    const figKey = new Request("https://nerfaudit.com/figures/" + fname, { method: "GET" });
+    let hit = figCache ? await figCache.match(figKey) : null;
+    if (!hit) {
+      const up = await fetchImpl(`${UPSTREAM_FIGURES}/${fname}`, { cf: { cacheEverything: true, cacheTtl: 86400 } });
+      if (!up.ok) {
+        return new Response("Figure upstream unavailable\n", {
+          status: 502,
+          headers: { ...SEC_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
+        });
+      }
+      hit = withHeaders(up, ct, "public, max-age=86400, stale-while-revalidate=604800");
+      if (figCache && ctx) ctx.waitUntil(figCache.put(figKey, hit.clone()));
+    }
+    if (request.method === "HEAD") {
+      return new Response(null, { status: hit.status, headers: hit.headers });
+    }
+    return hit;
   }
   if (env && env.ASSETS) {
     const assetResp = await env.ASSETS.fetch(request);

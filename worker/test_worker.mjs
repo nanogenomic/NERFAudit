@@ -404,6 +404,12 @@ async function runTests() {
   assert.equal(rDetail.status, 200);
   const detJson = await rDetail.json();
   assert.equal(detJson.receipt_sha256, bDualLive.receipt_sha256);
+  assert.ok(detJson.dossier && typeof detJson.dossier === "object", "Expected dossier payload on submission detail");
+  assert.ok(
+    detJson.dossier.arm_metrics && Object.keys(detJson.dossier.arm_metrics).length >= 1,
+    "Expected dossier.arm_metrics on submission detail"
+  );
+  assert.ok(Array.isArray(detJson.dossier.scrubbed_traces), "Expected dossier.scrubbed_traces array");
 
   const rLive = await handleRequest(new Request("https://nerfaudit.com/api/v1/observatory/live"), env, ctx, mockFetch);
   assert.equal(rLive.status, 200);
@@ -416,6 +422,158 @@ async function runTests() {
       Object.keys(liveJson.direct_submissions[0].summary.arm_metrics).length >= 1,
     "Expected live submission summary to include arm_metrics for dynamic chart aggregation"
   );
+
+  // 10. GET /figures/* strict allowlist (valid PNG/SVG 200, unknown/traversal 404 without upstream call)
+  let figureFetchCount = 0;
+  const mockDossierFetch = async (urlStr) => {
+    const u = String(urlStr);
+    if (u === "https://raw.githubusercontent.com/nanogenomic/NERFAudit/main/evidence/figures/fig1_hero_indices_scorecard.png") {
+      figureFetchCount += 1;
+      return new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), { status: 200 });
+    }
+    if (
+      u ===
+      "https://raw.githubusercontent.com/RiriAgent/NERFAudit/77e88bc6008ff2848fe920aea0afe8b98b33d9b14d08fcf8812ea20f45ab5465/fork-features/omp-suite-v2-audit/runs/omp/mt01_public_binder_campaign_7turn/turn_01_raw_stdout.txt"
+    ) {
+      const streamLines = [
+        JSON.stringify({
+          type: "message_end",
+          message: { role: "user", content: [{ type: "text", text: "Run Turn 1 public binder campaign scoring." }] },
+        }),
+        JSON.stringify({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            model: "claude-opus-5-5",
+            usage: { input: 100, cacheRead: 200, cacheWrite: 50, output: 40, cost: { total: 0.012 } },
+            content: [
+              { type: "thinking", thinking: "Inspecting workspace files first." },
+              { type: "toolCall", name: "read", arguments: { path: "README.md" } },
+            ],
+          },
+        }),
+        JSON.stringify({
+          type: "message_end",
+          message: { role: "toolResult", isError: false, content: [{ type: "text", text: "README loaded." }] },
+        }),
+        JSON.stringify({
+          type: "message_end",
+          message: { role: "custom", content: { redacted: "sha256:abcd" } },
+        }),
+        JSON.stringify({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            model: "claude-opus-5-5",
+            stopReason: "error",
+            stopDetails: { type: "refusal", category: "bio" },
+            usage: { input: 20, cacheRead: 300, cacheWrite: 0, output: 0, cost: { total: 0.008 } },
+            content: [],
+          },
+        }),
+      ].join("\n");
+      return new Response(streamLines, { status: 200 });
+    }
+    return mockFetch(urlStr);
+  };
+
+  const rFigOk = await handleRequest(
+    new Request("https://nerfaudit.com/figures/fig1_hero_indices_scorecard.png"),
+    env,
+    ctx,
+    mockDossierFetch
+  );
+  assert.equal(rFigOk.status, 200);
+  assert.equal(rFigOk.headers.get("Content-Type"), "image/png");
+  assert.equal(figureFetchCount, 1);
+
+  const rFigBad = await handleRequest(
+    new Request("https://nerfaudit.com/figures/not_allowed.png"),
+    env,
+    ctx,
+    mockDossierFetch
+  );
+  assert.equal(rFigBad.status, 404);
+  assert.equal(figureFetchCount, 1);
+
+  // 11. GET /api/v1/dossier/turn — pinned SHA-256 fork stream parsing + SSRF/invalid rejection
+  const envWithAssets = {
+    ...env,
+    ASSETS: {
+      async fetch(req) {
+        if (new URL(req.url).pathname === "/data/observatory.json") {
+          return new Response(
+            JSON.stringify({
+              registry: [
+                {
+                  submission_id: "ririagent-omp-suite-v2-audit",
+                  fork_url:
+                    "https://github.com/RiriAgent/NERFAudit/tree/77e88bc6008ff2848fe920aea0afe8b98b33d9b14d08fcf8812ea20f45ab5465/fork-features/omp-suite-v2-audit",
+                },
+                {
+                  submission_id: "unpinned-main-entry",
+                  fork_url: "https://github.com/nanogenomic/NERFAudit/tree/main/community_submissions/founding",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    },
+  };
+
+  const rTurnOk = await handleRequest(
+    new Request(
+      "https://nerfaudit.com/api/v1/dossier/turn?submission_id=ririagent-omp-suite-v2-audit&harness=omp&task_id=mt01_public_binder_campaign_7turn&turn=1"
+    ),
+    envWithAssets,
+    ctx,
+    mockDossierFetch
+  );
+  assert.equal(rTurnOk.status, 200, `Dossier turn failed: ${await rTurnOk.clone().text()}`);
+  const turnJson = await rTurnOk.json();
+  assert.equal(turnJson.served_model, "claude-opus-5-5");
+  assert.equal(turnJson.redacted_spans, 1);
+  assert.equal(turnJson.events_count, 4);
+  assert.equal(turnJson.events[0].kind, "user");
+  assert.equal(turnJson.events[1].kind, "assistant");
+  assert.equal(turnJson.events[1].tool_calls[0].name, "read");
+  assert.equal(turnJson.events[2].kind, "tool_result");
+  assert.equal(turnJson.events[3].kind, "refusal");
+  assert.equal(turnJson.events[3].stop_type, "refusal");
+  assert.equal(turnJson.events[3].stop_category, "bio");
+
+  const rTurnTraversal = await handleRequest(
+    new Request(
+      "https://nerfaudit.com/api/v1/dossier/turn?submission_id=ririagent-omp-suite-v2-audit&harness=omp&task_id=..%2F..%2Fetc&turn=1"
+    ),
+    envWithAssets,
+    ctx,
+    mockDossierFetch
+  );
+  assert.equal(rTurnTraversal.status, 400);
+
+  const rTurnUnknown = await handleRequest(
+    new Request(
+      "https://nerfaudit.com/api/v1/dossier/turn?submission_id=does-not-exist&harness=omp&task_id=mt01&turn=1"
+    ),
+    envWithAssets,
+    ctx,
+    mockDossierFetch
+  );
+  assert.equal(rTurnUnknown.status, 404);
+
+  const rTurnUnpinned = await handleRequest(
+    new Request(
+      "https://nerfaudit.com/api/v1/dossier/turn?submission_id=unpinned-main-entry&harness=omp&task_id=mt01&turn=1"
+    ),
+    envWithAssets,
+    ctx,
+    mockDossierFetch
+  );
+  assert.equal(rTurnUnpinned.status, 400);
 
   console.log("ALL_WORKER_TESTS_PASSED");
 }

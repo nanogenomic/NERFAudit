@@ -426,3 +426,39 @@ process.stdout.write("ok\n");
         check=False, capture_output=True, text=True,
     )
     assert proc.returncode == 0, proc.stderr + proc.stdout
+
+
+def test_compute_contributor_scores_combines_arms_and_refusal_splits() -> None:
+    script = r"""
+const merge = require(process.argv[1]);
+const riri = {
+  submission_id: "riri",
+  turns: 114,
+  arm_metrics: {
+    omp: { turns: 38, uselessness_index: 19.58, sabotage_index: 0, refusal_index: 47.54, refusal_index_model: 30.0, refusal_split_known: true, classifier_block_turns: 13, model_refusal_turns: 2, model_deflection_turns: 0, tool_fail_fc_per_1k: 0, downgrades_per_1k: 0 },
+    "omp-light": { turns: 38, uselessness_index: 15.97, sabotage_index: 0, refusal_index: 38.77, refusal_index_model: 30.0, refusal_split_known: true, classifier_block_turns: 13, model_refusal_turns: 2, model_deflection_turns: 0, tool_fail_fc_per_1k: 0, downgrades_per_1k: 0 },
+    "omp-vanilla": { turns: 38, uselessness_index: 19.58, sabotage_index: 0, refusal_index: 47.54, refusal_index_model: 30.0, refusal_split_known: true, classifier_block_turns: 10, model_refusal_turns: 2, model_deflection_turns: 0, tool_fail_fc_per_1k: 0, downgrades_per_1k: 0 }
+  }
+};
+const cs = merge.computeContributorScores(riri);
+if (!cs || cs.arm_count !== 3 || cs.turns !== 114) process.exit(2);
+if (Math.abs(cs.uselessness - 18.38) > 0.02) process.exit(3);
+if (cs.sabotage !== 0) process.exit(4);
+if (Math.abs(cs.refusal - 30.0) > 0.01) process.exit(5);
+if (Math.abs(cs.refusal_aggregate - 44.62) > 0.02) process.exit(6);
+if (cs.classifier_blocks !== 36 || cs.model_refusals !== 6 || cs.split_known !== true) process.exit(7);
+const weighted = merge.computeContributorScores({
+  arm_metrics: {
+    a: { turns: 800, uselessness_index: 70, sabotage_index: 60, refusal_index: 80, tool_fail_fc_per_1k: 50, downgrades_per_1k: 40 },
+    b: { turns: 200, uselessness_index: 20, sabotage_index: 10, refusal_index: 30, tool_fail_fc_per_1k: 0, downgrades_per_1k: 0 }
+  }
+});
+if (weighted.uselessness !== 60 || weighted.sabotage !== 50 || weighted.refusal !== 70) process.exit(8);
+if (weighted.u_min !== 20 || weighted.u_max !== 70 || weighted.split_known !== false) process.exit(9);
+process.stdout.write("ok\n");
+"""
+    proc = subprocess.run(
+        ["node", "-e", script, str(REPO / "site" / "observatory_merge.js")],
+        check=False, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout

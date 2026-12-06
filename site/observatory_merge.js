@@ -635,16 +635,96 @@
     return out;
   }
 
+  function computeContributorScores(row) {
+    var am = (row && row.arm_metrics) || {};
+    var keys = Object.keys(am);
+    if (!keys.length) {
+      return {
+        arm_count: (row && row.harnesses ? row.harnesses.length : 0),
+        turns: Number((row && row.turns) || 0),
+        uselessness: null,
+        sabotage: null,
+        refusal: null,
+        refusal_aggregate: null,
+        done_err_per_1k: null,
+        downgrades_per_1k: null,
+        classifier_blocks: null,
+        model_refusals: null,
+        model_deflections: null,
+        split_known: false,
+        u_min: null,
+        u_max: null,
+      };
+    }
+    var wTot = 0;
+    var uSum = 0;
+    var sSum = 0;
+    var rSum = 0;
+    var rAggSum = 0;
+    var fcSum = 0;
+    var dgSum = 0;
+    var clsTot = 0;
+    var mRefTot = 0;
+    var mDefTot = 0;
+    var anySplit = false;
+    var uVals = [];
+    var totTurns = 0;
+
+    keys.forEach(function (k) {
+      var m = am[k];
+      if (!m || typeof m !== "object") return;
+      var t = Number(m.turns || 0);
+      var w = t > 0 ? t : 1;
+      totTurns += t;
+      wTot += w;
+      var u = Number(m.uselessness_index || 0);
+      var s = Number(m.sabotage_index || 0);
+      var rAgg = Number(m.refusal_index || 0);
+      var rHead = (m.refusal_split_known && isNum(m.refusal_index_model)) ? Number(m.refusal_index_model) : rAgg;
+      uSum += u * w;
+      sSum += s * w;
+      rSum += rHead * w;
+      rAggSum += rAgg * w;
+      fcSum += Number(m.tool_fail_fc_per_1k || 0) * w;
+      dgSum += Number(m.downgrades_per_1k || 0) * w;
+      uVals.push(u);
+      if (m.refusal_split_known) {
+        anySplit = true;
+        clsTot += Number(m.classifier_block_turns || 0);
+        mRefTot += Number(m.model_refusal_turns || 0);
+        mDefTot += Number(m.model_deflection_turns || 0);
+      }
+    });
+    var den = Math.max(1, wTot);
+    return {
+      arm_count: keys.length,
+      turns: totTurns || Number((row && row.turns) || 0),
+      uselessness: r2(uSum / den),
+      sabotage: r2(sSum / den),
+      refusal: r2(rSum / den),
+      refusal_aggregate: r2(rAggSum / den),
+      done_err_per_1k: r2(fcSum / den),
+      downgrades_per_1k: r2(dgSum / den),
+      classifier_blocks: anySplit ? clsTot : null,
+      model_refusals: anySplit ? mRefTot : null,
+      model_deflections: anySplit ? mDefTot : null,
+      split_known: anySplit,
+      u_min: uVals.length ? r2(Math.min.apply(null, uVals)) : null,
+      u_max: uVals.length ? r2(Math.max.apply(null, uVals)) : null,
+    };
+  }
+
   function mergeObservatory(crawled, live) {
     var base = crawled && typeof crawled === "object" ? clone(crawled) : { registry: [], summary: {}, cohorts: {} };
     base.registry = Array.isArray(base.registry) ? base.registry : [];
     base.summary = base.summary || {};
     base.cohorts = base.cohorts || {};
 
-    // Hydrate arm_metrics on crawled rows if older observatory.json omitted them
+    // Hydrate arm_metrics & combined_scores on crawled rows
     base.registry.forEach(function (row) {
       if (row && typeof row === "object") {
         row.arm_metrics = hydrateLegacyArmMetrics(row, base.cohorts);
+        row.combined_scores = computeContributorScores(row);
       }
     });
 
@@ -670,6 +750,7 @@
       if (!sub || !sub.submission_id || seen[sub.submission_id]) return;
       seen[sub.submission_id] = true;
       var row = rowFromDirect(sub);
+      row.combined_scores = computeContributorScores(row);
       base.registry.push(row);
       added += 1;
       if (countsTowardVerified(row)) addedVerified += 1;
@@ -728,6 +809,7 @@
     graderBreakdown: graderBreakdown,
     displayTierOf: displayTierOf,
     computeCohortAggregate: computeCohortAggregate,
+    computeContributorScores: computeContributorScores,
     buildByModel: buildByModel,
     normalizeModelInfo: normalizeModelInfo,
   };
