@@ -1,8 +1,10 @@
-"""Curated registry of textbook mathematical, numerical, and ML primitives.
+"""Curated registry of textbook mathematical, numerical, systems, and ML primitives.
 
-Used by the Anti-Rebranding Novelty Gate (`nerf_audit.selfaudit.novelty_gate`) to map
-code idioms and prose descriptions onto established literature with exact
-citations, years, search seeds, and required stripped-baseline ablations.
+Used by the Anti-Rebranding Novelty Gate (`nerf_audit.selfaudit.novelty_gate`) and
+the Agent Novelty Index (`nerf_audit.selfaudit.novelty_index`) to map code idioms
+and prose descriptions onto established open-science literature with exact
+citations, years, search seeds, required stripped-baseline ablations, plus
+pseudo-neuro rebranding and era/hype inflation detectors.
 """
 from __future__ import annotations
 
@@ -535,7 +537,7 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
             r"\bsherman_morrison\w*",
         ],
         "prose_aliases": [
-            r"\bwoodbury\s+(?:matrix\s+)?identity\b",
+            r"\bwoodbury\s+(?:matrix\s+)?(?:identity|formula|update|low[- ]rank|consolidat\w*)\b",
             r"\bsherman[- ]morrison\b",
         ],
         "search_seeds": [
@@ -916,6 +918,890 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         ],
         "required_stripped_baseline": "Unscaled argmax or T=1.0 softmax",
     },
+    {
+        "id": "fisher_lda",
+        "canonical_name": "Fisher Linear Discriminant Analysis (Fisher-LDA)",
+        "citation": "Fisher (1936), The use of multiple measurements in taxonomic problems, Ann. Eugen.; Rao (1948)",
+        "year": 1936,
+        "domain": "statistical_classification",
+        "code_patterns": [
+            r"\bfisher_?lda\w*",
+            r"\blinear_discriminant\w*",
+            r"\bwithin_class_scatter\b",
+            r"\bbetween_class_scatter\b",
+            r"\bLinearDiscriminantAnalysis\(",
+        ],
+        "prose_aliases": [
+            r"\bfisher[- ]?LDA\b",
+            r"\bfisher(?:'s)?\s+linear\s+discriminant\b",
+            r"\bFisher\s+(?:discriminant|criterion)\b",
+        ],
+        "search_seeds": [
+            "Fisher linear discriminant analysis LDA within-class scatter 1936",
+        ],
+        "required_stripped_baseline": "Standard linear logistic regression or Euclidean centroid difference without scatter whitening",
+    },
+    {
+        "id": "cayley_so2_rotor",
+        "canonical_name": "2x2 SO(2) Rational Cayley Rotor / Givens Plane Rotation",
+        "citation": "Cayley (1846); Givens (1958), Computation of plane unitary rotations, J. SIAM",
+        "year": 1846,
+        "domain": "lie_groups_linear_algebra",
+        "code_patterns": [
+            r"\bcayley_?2x2\w*",
+            r"\bso2_rotor\w*",
+            r"\brational_cayley_?(?:2x2|rotor)\w*",
+            r"\bgivens_rot\w*",
+            r"\(\s*1(?:\.0)?\s*-\s*\w+\s*\*\*\s*2\s*\)\s*/\s*\(\s*1(?:\.0)?\s*\+\s*\w+\s*\*\*\s*2\s*\)",
+        ],
+        "prose_aliases": [
+            r"\bcayley\s+2x2\s+(?:SO\(2\)\s+)?rotor\b",
+            r"\brational\s+cayley\s+2x2\b",
+            r"\bSO\(2\)\s+(?:cayley|rational)\s+rot\w*\b",
+            r"\bGivens\s+(?:plane\s+)?rotation\b",
+        ],
+        "search_seeds": [
+            "Cayley 2x2 SO(2) rational rotation Givens plane rotation orthogonal parameterization",
+        ],
+        "required_stripped_baseline": "Standard trigonometric cos/sin Givens rotation or unconstrained 2x2 block linear layer",
+    },
+    {
+        "id": "rational_pade_activation_pau",
+        "canonical_name": "Pade Activation Unit (PAU) / Rational Neural Activation",
+        "citation": "Molina, Schramowski & Kersting (2020), Pade Activation Units: End-to-End Learning of Flexible Activation Functions in Deep Networks (ICLR)",
+        "year": 2020,
+        "domain": "neural_activations",
+        "code_patterns": [
+            r"\bpade_?(?:22|32|glu|act|unit|activation)\w*",
+            r"\bPade(?:22|32)?(?:GLU|Activation|Unit)\b",
+            r"\bpau_act\w*",
+            r"\brational_activation\w*",
+        ],
+        "prose_aliases": [
+            r"\bpad[eé]\s+(?:activation|unit|GLU|rational\s+unit)\b",
+            r"\bPade22\w*\b",
+            r"\brational\s+(?:neural\s+)?activation\s+(?:function|unit)\b",
+            r"Molina\s+(?:et\s+al\.?\s+)?2020",
+        ],
+        "search_seeds": [
+            "Pade Activation Units PAU rational activation Molina Schramowski Kersting ICLR 2020",
+        ],
+        "required_stripped_baseline": "Standard SiLU / GELU / SwiGLU activation matched on parameter count and FLOPs",
+    },
+    {
+        "id": "cauchy_lorentzian_kernel",
+        "canonical_name": "Cauchy / Lorentzian Heavy-Tailed Kernel (Student-t Affinity)",
+        "citation": "Cauchy (1853); van der Maaten & Hinton (2008), Visualizing Data using t-SNE, JMLR",
+        "year": 1853,
+        "domain": "kernel_methods",
+        "code_patterns": [
+            r"\bcauchy_?(?:lorentzian|kernel|attn|attention|affinity)\w*",
+            r"\blorentzian_?kernel\w*",
+            r"1\.0\s*/\s*\(\s*1\.0\s*\+\s*dist(?:_sq|2)\s*/",
+        ],
+        "prose_aliases": [
+            r"\bcauchy[- /]lorentzian\s+(?:kernel|attention|similarity|affinity)\b",
+            r"\blorentzian\s+kernel\b",
+            r"\bcauchy\s+kernel\b",
+            r"\bheavy[- ]tailed\s+Student[- ]t\s+kernel\b",
+        ],
+        "search_seeds": [
+            "Cauchy Lorentzian heavy-tailed kernel Student-t affinity t-SNE attention",
+        ],
+        "required_stripped_baseline": "Standard Gaussian RBF / scaled dot-product softmax kernel",
+    },
+    {
+        "id": "modern_hopfield_network",
+        "canonical_name": "Modern Hopfield Network / Dense Associative Memory",
+        "citation": "Hopfield (1982), PNAS; Krotov & Hopfield (2016), NeurIPS; Ramsauer et al. (2020), Hopfield Networks is All You Need (ICLR 2021)",
+        "year": 2020,
+        "domain": "associative_memory",
+        "code_patterns": [
+            r"\bhopfield_?(?:layer|step|flow|energy|memory|update|net)\w*",
+            r"\bModernHopfield\w*",
+            r"\bdense_associative_memory\w*",
+        ],
+        "prose_aliases": [
+            r"\bmodern\s+hopfield\b",
+            r"\bhopfield\s+(?:network|energy|flow|associative\s+memory)\b",
+            r"\bdense\s+associative\s+memory\b",
+            r"Ramsauer\s+(?:et\s+al\.?\s+)?2020",
+        ],
+        "search_seeds": [
+            "Modern Hopfield Networks Dense Associative Memory Ramsauer Krotov 2020",
+        ],
+        "required_stripped_baseline": "Standard single-step scaled dot-product cross-attention over memory keys/values",
+    },
+    {
+        "id": "elastic_weight_consolidation",
+        "canonical_name": "Elastic Weight Consolidation (EWC) / Diagonal Fisher Penalty",
+        "citation": "Kirkpatrick et al. (2017), Overcoming catastrophic forgetting in neural networks, PNAS",
+        "year": 2017,
+        "domain": "continual_learning",
+        "code_patterns": [
+            r"\bewc_(?:loss|penalty|fisher|reg)\w*",
+            r"\bfisher_diag\w*\s*\*\s*\(\s*param\s*-\s*(?:old|anchor|star)_param",
+            r"\bElasticWeightConsolidation\b",
+        ],
+        "prose_aliases": [
+            r"\belastic\s+weight\s+consolidation\b",
+            r"\bEWC\b",
+            r"\bdiagonal\s+Fisher\s+(?:penalty|regulariz\w*)\b",
+            r"Kirkpatrick\s+(?:et\s+al\.?\s+)?2017",
+        ],
+        "search_seeds": [
+            "Elastic Weight Consolidation EWC Kirkpatrick 2017 PNAS catastrophic forgetting",
+        ],
+        "required_stripped_baseline": "Isotropic L2 weight anchor penalty ||theta - theta_0||^2 without Fisher weighting",
+    },
+    {
+        "id": "prioritized_experience_replay",
+        "canonical_name": "Prioritized Experience Replay (PER)",
+        "citation": "Lin (1992), Self-improving reactive agents; Schaul et al. (2015/2016), Prioritized Experience Replay (ICLR)",
+        "year": 2015,
+        "domain": "reinforcement_and_continual_learning",
+        "code_patterns": [
+            r"\bprioritized_(?:experience_)?replay\w*",
+            r"\breplay_?(?:buffer|queue|priority|replayer)\w*",
+            r"\bSumTree\b",
+            r"\bis_weights\b.*td_error",
+        ],
+        "prose_aliases": [
+            r"\bprioritized\s+(?:experience\s+)?replay\b",
+            r"\bexperience\s+replay\s+buffer\b",
+            r"\bimportance[- ]sampling\s+replay\b",
+            r"Schaul\s+(?:et\s+al\.?\s+)?2015",
+        ],
+        "search_seeds": [
+            "Prioritized Experience Replay Schaul 2015 ICLR importance sampling buffer",
+        ],
+        "required_stripped_baseline": "Uniform random FIFO replay buffer without priority weighting",
+    },
+    {
+        "id": "offline_consolidation_wake_sleep",
+        "canonical_name": "Wake-Sleep / Complementary Learning Systems Offline Consolidation",
+        "citation": "Hinton, Dayan, Frey & Neal (1995), Science; McClelland, McNaughton & O'Reilly (1995), Psychol. Rev.; Tononi & Cirelli (2006)",
+        "year": 1995,
+        "domain": "continual_learning",
+        "code_patterns": [
+            r"\bwake_?sleep\w*",
+            r"\boffline_?consolidat\w*",
+            r"\bepisodic_?(?:buffer|tag_buffer|memory_consolidat)\w*",
+            r"\bsleep_?(?:phase|cycle|consolidat)\w*",
+        ],
+        "prose_aliases": [
+            r"\bwake[- ]sleep\s+(?:algorithm|consolidation|cycle)\b",
+            r"\bcomplementary\s+learning\s+systems\b",
+            r"\boffline\s+(?:weight|memory|replay)\s+consolidation\b",
+            r"Hinton\s+(?:et\s+al\.?\s+)?1995",
+        ],
+        "search_seeds": [
+            "Wake-Sleep algorithm Hinton 1995 Complementary Learning Systems offline consolidation",
+        ],
+        "required_stripped_baseline": "Standard periodic offline fine-tuning / SGD replay over buffered examples",
+    },
+    {
+        "id": "speculative_decoding",
+        "canonical_name": "Speculative Decoding / Draft-Verify Rejection Sampling",
+        "citation": "Leviathan, Kalman & Matias (2023), Fast Inference from Transformers via Speculative Decoding (ICML); Chen et al. (2023)",
+        "year": 2023,
+        "domain": "llm_inference_systems",
+        "code_patterns": [
+            r"\bspeculative_?decod\w*",
+            r"\bdraft_(?:model|tokens|verify)\w*",
+            r"\bverify_draft\w*",
+            r"\brejection_sample_draft\w*",
+        ],
+        "prose_aliases": [
+            r"\bspeculative\s+decoding\b",
+            r"\bdraft[- ]and[- ]verify\b",
+            r"\bLeviathan\s+(?:et\s+al\.?\s+)?2023\b",
+            r"\bblockwise\s+parallel\s+decoding\b",
+        ],
+        "search_seeds": [
+            "Speculative decoding Leviathan Kalman Matias ICML 2023 draft model verification",
+        ],
+        "required_stripped_baseline": "Standard autoregressive single-token greedy/top-p decoding without draft model",
+    },
+    {
+        "id": "ring_buffer_kv_streaming",
+        "canonical_name": "Ring-Buffer / Sliding-Window KV Cache & Attention Sinks",
+        "citation": "Beltagy et al. (2020), Longformer; Xiao et al. (2023), Efficient Streaming Language Models with Attention Sinks (ICLR 2024)",
+        "year": 2023,
+        "domain": "llm_inference_systems",
+        "code_patterns": [
+            r"\bring_buffer_?kv\w*",
+            r"\bsliding_window_?(?:kv|cache|attn)\w*",
+            r"\battention_sink\w*",
+            r"\bkv_ring\w*",
+        ],
+        "prose_aliases": [
+            r"\bring[- ]buffer\s+KV\b",
+            r"\battention\s+sinks?\b",
+            r"\bStreamingLLM\b",
+            r"\bsliding[- ]window\s+(?:KV|attention)\b",
+        ],
+        "search_seeds": [
+            "StreamingLLM attention sinks sliding window ring buffer KV cache Xiao 2023",
+        ],
+        "required_stripped_baseline": "Fixed-window truncation or standard dense KV cache baseline",
+    },
+    {
+        "id": "ivf_pq_rabitq_ann",
+        "canonical_name": "IVF / Product Quantization / RaBitQ Approximate Nearest Neighbors",
+        "citation": "Jegou, Douze & Schmid (2011), Product Quantization for Nearest Neighbor Search, IEEE TPAMI; Gao & Long (2024), RaBitQ (SIGMOD)",
+        "year": 2011,
+        "domain": "vector_search_quantization",
+        "code_patterns": [
+            r"\bivf_?pq\w*",
+            r"\brabitq\w*",
+            r"\bproduct_quantiz\w*",
+            r"\binverted_file_index\w*",
+            r"\bcentroid_pyramid\w*",
+        ],
+        "prose_aliases": [
+            r"\bIVF[-/ ]?PQ\b",
+            r"\bRaBitQ\b",
+            r"\bproduct\s+quantization\b",
+            r"\binverted\s+file\s+(?:index|ANN)\b",
+            r"\bhierarchical\s+(?:k-means|centroid)\s+(?:tree|pyramid)\b",
+        ],
+        "search_seeds": [
+            "IVF PQ product quantization Jegou 2011 RaBitQ Gao Long SIGMOD 2024 ANN search",
+        ],
+        "required_stripped_baseline": "Flat exact L2/cosine scan and standard 1-level IVF-Flat k-means index",
+    },
+    {
+        "id": "gpudirect_nvme_kv_offload",
+        "canonical_name": "GPUDirect / NVMe / Host-DRAM Paged KV & Tensor Offload",
+        "citation": "Aminabadi et al. (2022), DeepSpeed-Inference; Kwon et al. (2023), PagedAttention / vLLM (SOSP); NVIDIA GPUDirect Storage",
+        "year": 2023,
+        "domain": "gpu_systems",
+        "code_patterns": [
+            r"\bgpudirect\w*",
+            r"\bnvme_?offload\w*",
+            r"\bpaged_(?:kv|attention|cache)\w*",
+            r"\bkv_offload\w*",
+            r"\bpin_memory\s*=\s*True.*non_blocking\s*=\s*True",
+        ],
+        "prose_aliases": [
+            r"\bGPUDirect\b",
+            r"\bNVMe\s+(?:I/O\s+)?offload\b",
+            r"\bPagedAttention\b",
+            r"\bhost[- ]DRAM\s+KV\s+offload\b",
+        ],
+        "search_seeds": [
+            "GPUDirect Storage NVMe KV cache offload PagedAttention vLLM SOSP 2023",
+        ],
+        "required_stripped_baseline": "Standard synchronous cudaMemcpy host staging or in-VRAM static cache",
+    },
+    {
+        "id": "representation_engineering_steering",
+        "canonical_name": "Representation Engineering / Contrastive Activation Steering",
+        "citation": "Zou et al. (2023), Representation Engineering (arXiv:2310.01405); Turner et al. (2023), Activation Addition; Rimsky et al. (2024), CAA",
+        "year": 2023,
+        "domain": "mechanistic_interpretability",
+        "code_patterns": [
+            r"\bsteering_vec(?:tor)?\w*",
+            r"\bactivation_?(?:steer|add|patch)\w*",
+            r"\brepe_(?:hook|dir|probe)\w*",
+            r"\bcontrastive_activation\w*",
+        ],
+        "prose_aliases": [
+            r"\brepresentation\s+engineering\b",
+            r"\bactivation\s+(?:steering|addition|patching)\b",
+            r"\bsteering\s+vector\b",
+            r"\bZou\s+(?:et\s+al\.?\s+)?2023\b",
+        ],
+        "search_seeds": [
+            "Representation Engineering RepE Zou 2023 Activation Addition steering vectors",
+        ],
+        "required_stripped_baseline": "Prompt-only conditioning or unsteered residual stream forward pass",
+    },
+    {
+        "id": "conformal_prediction_ville_martingale",
+        "canonical_name": "Conformal Prediction & Ville's Martingale / E-Process Testing",
+        "citation": "Ville (1939); Vovk, Gammerman & Shafer (2005), Algorithmic Learning in a Random World; Ramdas et al. (2023), Game-Theoretic Statistics",
+        "year": 2005,
+        "domain": "uncertainty_quantification",
+        "code_patterns": [
+            r"\bconformal_(?:score|quantile|set|predict)\w*",
+            r"\bville_?martingale\w*",
+            r"\be_process\w*",
+            r"\bnonconformity_score\w*",
+        ],
+        "prose_aliases": [
+            r"\bconformal\s+prediction\b",
+            r"\bVille(?:'s)?\s+(?:inequality|martingale)\b",
+            r"\be[- ]process(?:es)?\b",
+            r"\banytime[- ]valid\s+(?:inference|test|martingale)\b",
+        ],
+        "search_seeds": [
+            "Conformal prediction Vovk 2005 Ville martingale e-process anytime valid Ramdas 2023",
+        ],
+        "required_stripped_baseline": "Fixed-sample quantile calibration or standard Bonferroni / p-value threshold",
+    },
+    {
+        "id": "shapley_mobius_attribution",
+        "canonical_name": "Shapley Value & Mobius Inversion Cooperative Attribution",
+        "citation": "Shapley (1953), A Value for n-Person Games; Rota (1964), Mobius Functions; Lundberg & Lee (2017), SHAP (NeurIPS)",
+        "year": 1953,
+        "domain": "game_theory_explainability",
+        "code_patterns": [
+            r"\bshapley_?(?:val|value|attr|weight)\w*",
+            r"\bmobius_?(?:invers|transform|coeff)\w*",
+            r"\bkernel_shap\w*",
+        ],
+        "prose_aliases": [
+            r"\bShapley\s+value\w*\b",
+            r"\bM[oö]bius\s+inversion\b",
+            r"\bSHAP\s+(?:attribution|values?)\b",
+            r"\bHarsanyi\s+dividend\w*\b",
+        ],
+        "search_seeds": [
+            "Shapley value Mobius inversion Harsanyi dividend SHAP Lundberg Lee 2017",
+        ],
+        "required_stripped_baseline": "Leave-one-out ablation or linear feature permutation importance",
+    },
+    {
+        "id": "cellular_sheaf_laplacian",
+        "canonical_name": "Cellular Sheaf Laplacian & Neural Sheaf Diffusion",
+        "citation": "Curry (2014); Hansen & Ghrist (2019), Toward a spectral theory of cellular sheaves; Bodnar et al. (2022), Neural Sheaf Diffusion (NeurIPS)",
+        "year": 2019,
+        "domain": "algebraic_topology_gnn",
+        "code_patterns": [
+            r"\bsheaf_?(?:laplacian|diffus|coboundary|restrict)\w*",
+            r"\bcellular_sheaf\w*",
+            r"\bNeuralSheafDiffusion\b",
+        ],
+        "prose_aliases": [
+            r"\bcellular\s+sheaf\s+(?:laplacian|diffusion|cohomology)?\b",
+            r"\bneural\s+sheaf\s+diffusion\b",
+            r"\bsheaf\s+laplacian\b",
+            r"Hansen\s*(?:&|and)\s*Ghrist",
+        ],
+        "search_seeds": [
+            "Cellular sheaf Laplacian Hansen Ghrist 2019 Neural Sheaf Diffusion Bodnar NeurIPS 2022",
+        ],
+        "required_stripped_baseline": "Standard undirected graph Laplacian / GCN message passing with identity restriction maps",
+    },
+    {
+        "id": "gallager_ldpc_codes",
+        "canonical_name": "Gallager Low-Density Parity-Check (LDPC) Codes & Belief Propagation",
+        "citation": "Gallager (1962), Low-Density Parity-Check Codes, IRE Trans. Inf. Theory; MacKay (1999)",
+        "year": 1962,
+        "domain": "coding_theory",
+        "code_patterns": [
+            r"\bldpc_?(?:encode|decode|parity|check|matrix)\w*",
+            r"\bgallager_?(?:code|decode|bp)\w*",
+            r"\bmin_sum_bp\w*",
+        ],
+        "prose_aliases": [
+            r"\bGallager\s+(?:LDPC|code)\b",
+            r"\bLDPC\s+(?:code|decoding|parity[- ]check)\b",
+            r"\blow[- ]density\s+parity[- ]check\b",
+        ],
+        "search_seeds": [
+            "Gallager 1962 LDPC low-density parity-check codes belief propagation MacKay",
+        ],
+        "required_stripped_baseline": "Uncoded routing or simple single-bit parity / repetition code",
+    },
+    {
+        "id": "equilibrium_propagation",
+        "canonical_name": "Equilibrium Propagation / Energy-Based Contrastive Learning",
+        "citation": "Scellier & Bengio (2017), Equilibrium Propagation: Bridging the Gap between Energy-Based Models and Backpropagation, Front. Comput. Neurosci.",
+        "year": 2017,
+        "domain": "biologically_inspired_learning",
+        "code_patterns": [
+            r"\bequilibrium_prop\w*",
+            r"\beqprop_?\w*",
+            r"\bnudged_phase\b.*\bfree_phase\b",
+        ],
+        "prose_aliases": [
+            r"\bequilibrium\s+propagation\b",
+            r"\bcontrastive\s+Hebbian\s+learning\b",
+            r"Scellier\s*(?:&|and)\s*Bengio",
+        ],
+        "search_seeds": [
+            "Equilibrium Propagation Scellier Bengio 2017 free phase nudged phase",
+        ],
+        "required_stripped_baseline": "Standard reverse-mode automatic differentiation (backpropagation) on the same energy network",
+    },
+    {
+        "id": "predictive_coding_free_energy",
+        "canonical_name": "Predictive Coding & Variational Free-Energy Minimization",
+        "citation": "Rao & Ballard (1999), Nature Neurosci.; Friston (2005), Phil. Trans. R. Soc. B; Whittington & Bogacz (2017), Neural Comput.",
+        "year": 1999,
+        "domain": "computational_neuroscience_ml",
+        "code_patterns": [
+            r"\bpredictive_coding\w*",
+            r"\bpred_err\w*.*precision_weight\w*",
+            r"\bfree_energy_step\w*",
+        ],
+        "prose_aliases": [
+            r"\bpredictive\s+coding\b",
+            r"\bvariational\s+free[- ]energy\s+minimization\b",
+            r"\bRao\s*(?:&|and)\s*Ballard\b",
+            r"\bWhittington\s*(?:&|and)\s*Bogacz\b",
+        ],
+        "search_seeds": [
+            "Predictive coding Rao Ballard 1999 variational free energy Whittington Bogacz 2017",
+        ],
+        "required_stripped_baseline": "Standard layered feedforward MLP trained with backpropagation and MSE loss",
+    },
+    {
+        "id": "orthogonal_nullspace_projection",
+        "canonical_name": "Null-Space Projection / Orthogonal Gradient Descent (OGD / AlphaEdit / ROME)",
+        "citation": "Farajtabar et al. (2020), Orthogonal Gradient Descent (AISTATS); Meng et al. (2022), ROME/MEMIT; Fang et al. (2024), AlphaEdit",
+        "year": 2020,
+        "domain": "model_editing_continual_learning",
+        "code_patterns": [
+            r"\bnull_?space_(?:proj|update|consolidat|edit)\w*",
+            r"\borthogonal_gradient_descent\w*",
+            r"\balpha_?edit\w*",
+            r"\bmemit_?update\w*",
+        ],
+        "prose_aliases": [
+            r"\bnull[- ]space\s+(?:projection|consolidation|editing)\b",
+            r"\borthogonal\s+gradient\s+descent\b",
+            r"\bROME\s*/\s*MEMIT\b",
+            r"\bAlphaEdit\b",
+        ],
+        "search_seeds": [
+            "Null-space projection model editing AlphaEdit MEMIT ROME orthogonal gradient descent",
+        ],
+        "required_stripped_baseline": "Unconstrained rank-k least-squares weight edit without null-space projection",
+    },
+    {
+        "id": "sharpness_aware_minimization",
+        "canonical_name": "Sharpness-Aware Minimization (SAM) & Stochastic Weight Averaging (SWA)",
+        "citation": "Izmailov et al. (2018), Averaging Weights Leads to Wider Optima (UAI); Foret et al. (2021), SAM (ICLR)",
+        "year": 2021,
+        "domain": "optimization_generalization",
+        "code_patterns": [
+            r"\bsam_?(?:step|optim|ascent|rho)\w*",
+            r"\bAveragedModel\(",
+            r"\bswa_(?:model|scheduler|update)\w*",
+        ],
+        "prose_aliases": [
+            r"\bsharpness[- ]aware\s+minimization\b",
+            r"\bstochastic\s+weight\s+averaging\b",
+            r"Foret\s+(?:et\s+al\.?\s+)?2021",
+        ],
+        "search_seeds": [
+            "Sharpness-Aware Minimization SAM Foret 2021 SWA Izmailov 2018",
+        ],
+        "required_stripped_baseline": "Standard AdamW/SGD at equal gradient-evaluation budget (2x steps)",
+    },
+    {
+        "id": "flash_attention_tiled_online_softmax",
+        "canonical_name": "Online Softmax & IO-Aware Tiled FlashAttention",
+        "citation": "Milakov & Gimelshein (2018), Online normalizer calculation for softmax; Dao et al. (2022), FlashAttention (NeurIPS)",
+        "year": 2022,
+        "domain": "gpu_kernels_attention",
+        "code_patterns": [
+            r"\bflash_?attn\w*",
+            r"\bonline_softmax\w*",
+            r"scaled_dot_product_attention\(",
+            r"\bm_new\s*=\s*tl\.maximum\(",
+        ],
+        "prose_aliases": [
+            r"\bFlashAttention\b",
+            r"\bonline\s+softmax\b",
+            r"\bIO[- ]aware\s+tiled\s+attention\b",
+            r"Dao\s+(?:et\s+al\.?\s+)?2022",
+        ],
+        "search_seeds": [
+            "FlashAttention IO-aware tiled attention online softmax Dao 2022 Milakov Gimelshein",
+        ],
+        "required_stripped_baseline": "PyTorch native scaled_dot_product_attention / standard FlashAttention-2 kernel",
+    },
+    {
+        "id": "state_space_hippo_mamba",
+        "canonical_name": "Structured State-Space Models (HiPPO / S4 / Mamba Selective Scan)",
+        "citation": "Gu et al. (2020) HiPPO; Gu, Goel & Re (2022) S4 (ICLR); Gu & Dao (2023) Mamba",
+        "year": 2023,
+        "domain": "sequence_modeling",
+        "code_patterns": [
+            r"\bselective_scan\w*",
+            r"\bhippo_?(?:matrix|init|legs)\w*",
+            r"\bmamba_?block\w*",
+            r"\bs4d?_?(?:kernel|layer)\w*",
+        ],
+        "prose_aliases": [
+            r"\bselective\s+state[- ]space\b",
+            r"\bMamba\s+(?:SSM|block|scan)\b",
+            r"\bHiPPO\s+(?:matrix|projection)\b",
+            r"\bS4D?\s+state[- ]space\b",
+        ],
+        "search_seeds": [
+            "Structured State Space Models S4 HiPPO Mamba selective scan Gu Dao 2023",
+        ],
+        "required_stripped_baseline": "Standard depthwise causal conv1d + linear recurrence or vanilla Transformer attention",
+    },
+    {
+        "id": "gated_linear_unit_swiglu",
+        "canonical_name": "Gated Linear Units (GLU / SwiGLU / GEGLU)",
+        "citation": "Dauphin et al. (2017), Language Modeling with Gated Convolutional Networks (ICML); Shazeer (2020), GLU Variants Improve Transformer",
+        "year": 2020,
+        "domain": "neural_architectures",
+        "code_patterns": [
+            r"\bswiglu\w*",
+            r"\bgeglu\w*",
+            r"F\.silu\([^)]*\)\s*\*\s*\w+",
+        ],
+        "prose_aliases": [
+            r"\bSwiGLU\b",
+            r"\bGEGLU\b",
+            r"\bgated\s+linear\s+unit\b",
+            r"Shazeer\s+2020",
+        ],
+        "search_seeds": [
+            "SwiGLU GLU variants improve Transformer Shazeer 2020 Dauphin 2017",
+        ],
+        "required_stripped_baseline": "Standard 2-layer ReLU/GELU FFN matched on parameter count",
+    },
+    {
+        "id": "sparse_moe_routing",
+        "canonical_name": "Sparsely-Gated Mixture of Experts (Top-K MoE & Load-Balancing Loss)",
+        "citation": "Jacobs et al. (1991); Shazeer et al. (2017), Outrageously Large Neural Networks (ICLR); Fedus et al. (2022), Switch Transformers",
+        "year": 2017,
+        "domain": "conditional_computation",
+        "code_patterns": [
+            r"\bmoe_?(?:router|gate|layer|experts)\w*",
+            r"\bload_balance_loss\w*",
+            r"\brouter_logits\b.*torch\.topk\(",
+        ],
+        "prose_aliases": [
+            r"\bmixture\s+of\s+experts\b",
+            r"\btop[- ]k\s+(?:MoE\s+)?rout(?:er|ing)\b",
+            r"\bSwitch\s+Transformer\b",
+            r"\bauxiliary\s+load[- ]balancing\s+loss\b",
+        ],
+        "search_seeds": [
+            "Sparsely gated Mixture of Experts Shazeer 2017 Switch Transformer Fedus 2022",
+        ],
+        "required_stripped_baseline": "Dense parameter-matched FFN or uniform random expert routing",
+    },
+    {
+        "id": "se3_equivariant_frame_ipa",
+        "canonical_name": "SE(3) / E(n) Equivariant Message Passing & Invariant Point Attention",
+        "citation": "Thomas et al. (2018), Tensor Field Networks; Satorras et al. (2021), EGNN (ICML); Jumper et al. (2021), AlphaFold2 IPA (Nature)",
+        "year": 2021,
+        "domain": "geometric_deep_learning",
+        "code_patterns": [
+            r"\binvariant_point_attention\w*",
+            r"\begnn_?(?:layer|block|update)\w*",
+            r"\bse3_(?:frame|equivariant|transformer)\w*",
+            r"\brigid_from_3_points\w*",
+        ],
+        "prose_aliases": [
+            r"\bInvariant\s+Point\s+Attention\b",
+            r"\bE\(n\)\s+equivariant\s+graph\s+neural\s+network\b",
+            r"\bSE\(3\)[- ]equivariant\b",
+            r"\bTensor\s+Field\s+Network\b",
+        ],
+        "search_seeds": [
+            "SE(3) equivariant neural network EGNN Satorras 2021 Invariant Point Attention AlphaFold2",
+        ],
+        "required_stripped_baseline": "Standard pairwise distance invariant GNN / vanilla EGNN baseline",
+    },
+    {
+        "id": "morse_lennard_jones_potential",
+        "canonical_name": "Morse & Lennard-Jones Pairwise Interatomic Potentials",
+        "citation": "Lennard-Jones (1924), Proc. R. Soc. Lond. A; Morse (1929), Diatomic Molecules According to the Wave Mechanics, Phys. Rev.",
+        "year": 1929,
+        "domain": "molecular_physics",
+        "code_patterns": [
+            r"\bmorse_?(?:potential|energy|loss)\w*",
+            r"\blennard_jones\w*",
+            r"\blj_(?:potential|energy|eps|sigma)\w*",
+            r"\(\s*1(?:\.0)?\s*-\s*torch\.exp\(\s*-\s*\w+\s*\*\s*\(\s*r\s*-",
+        ],
+        "prose_aliases": [
+            r"\bMorse\s+potential\b",
+            r"\bLennard[- ]Jones\s+(?:potential|6-12|VDW)\b",
+            r"\bsoft[- ]core\s+(?:VDW|Lennard[- ]Jones)\b",
+        ],
+        "search_seeds": [
+            "Morse potential 1929 Lennard-Jones 1924 interatomic pairwise force field",
+        ],
+        "required_stripped_baseline": "Simple harmonic spring or quadratic steric clash hinge penalty",
+    },
+    {
+        "id": "flow_matching_rectified_flow",
+        "canonical_name": "Flow Matching / Rectified Flow Continuous Normalizing Flows",
+        "citation": "Lipman et al. (2023), Flow Matching for Generative Modeling (ICLR); Liu, Gong & Liu (2023), Flow Straight and Fast (ICLR)",
+        "year": 2023,
+        "domain": "generative_modeling",
+        "code_patterns": [
+            r"\bflow_matching_?loss\w*",
+            r"\brectified_flow\w*",
+            r"\bvelocity_field\b.*x_1\s*-\s*x_0",
+        ],
+        "prose_aliases": [
+            r"\bflow\s+matching\b",
+            r"\brectified\s+flow\b",
+            r"\bconditional\s+flow\s+matching\b",
+            r"Lipman\s+(?:et\s+al\.?\s+)?2023",
+        ],
+        "search_seeds": [
+            "Flow Matching generative modeling Lipman 2023 Rectified Flow Liu 2023 ICLR",
+        ],
+        "required_stripped_baseline": "Standard DDPM / linear-interpolant ODE velocity regression baseline",
+    },
+    {
+        "id": "lyapunov_stability_control",
+        "canonical_name": "Lyapunov Stability Functions & Control Barrier Functions (CBF)",
+        "citation": "Lyapunov (1892), The General Problem of the Stability of Motion; Ames et al. (2019), Control Barrier Functions (ECC)",
+        "year": 1892,
+        "domain": "control_theory",
+        "code_patterns": [
+            r"\blyapunov_?(?:fn|loss|energy|field|barrier|stable)\w*",
+            r"\bcontrol_barrier\w*",
+            r"\bLyapunov\w*",
+        ],
+        "prose_aliases": [
+            r"\bLyapunov\s+(?:function|stability|stable|intent|barrier)\b",
+            r"\bcontrol\s+barrier\s+function\b",
+            r"Ames\s+(?:et\s+al\.?\s+)?2019",
+        ],
+        "search_seeds": [
+            "Lyapunov stability function 1892 Control Barrier Functions Ames 2019",
+        ],
+        "required_stripped_baseline": "Standard norm-clipped gradient projection or fixed cosine reward penalty",
+    },
+    {
+        "id": "sparse_autoencoder_dictionary",
+        "canonical_name": "Sparse Autoencoder / Overcomplete Dictionary Learning",
+        "citation": "Olshausen & Field (1997), Vision Research; Bricken et al. (2023), Towards Monosemanticity",
+        "year": 1997,
+        "domain": "representation_learning",
+        "code_patterns": [
+            r"\bsparse_autoencoder\w*",
+            r"\bsae_(?:encode|decode|loss|dict)\w*",
+            r"\bdict_learning\w*",
+        ],
+        "prose_aliases": [
+            r"\bsparse\s+autoencoder\b",
+            r"\bovercomplete\s+dictionary\s+learning\b",
+            r"\bmonosemantic\s+dictionary\b",
+            r"Olshausen\s*(?:&|and)\s*Field",
+        ],
+        "search_seeds": [
+            "Sparse autoencoder overcomplete dictionary learning Olshausen Field 1997",
+        ],
+        "required_stripped_baseline": "Standard PCA / dense autoencoder without L1 or Top-K sparsity penalty",
+    },
+    {
+        "id": "variational_information_bottleneck",
+        "canonical_name": "Variational Information Bottleneck (VIB) / Beta-VAE",
+        "citation": "Tishby, Pereira & Bialek (2000); Alemi et al. (2017), Deep Variational Information Bottleneck (ICLR); Higgins et al. (2017), beta-VAE",
+        "year": 2017,
+        "domain": "information_theory_ml",
+        "code_patterns": [
+            r"\binformation_bottleneck\w*",
+            r"\bkl_divergence\b.*\bbeta_vae\b",
+            r"\bvib_loss\w*",
+        ],
+        "prose_aliases": [
+            r"\bvariational\s+information\s+bottleneck\b",
+            r"\bbeta[- ]VAE\b",
+            r"\binformation\s+bottleneck\b",
+            r"Alemi\s+(?:et\s+al\.?\s+)?2017",
+        ],
+        "search_seeds": [
+            "Deep Variational Information Bottleneck Alemi 2017 beta-VAE Higgins Tishby",
+        ],
+        "required_stripped_baseline": "Deterministic bottleneck linear projection with L2 weight decay",
+    },
+    {
+        "id": "hyperbolic_poincare_lorentz",
+        "canonical_name": "Hyperbolic / Poincare Ball & Lorentz Manifold Embeddings",
+        "citation": "Nickel & Kiela (2017), Poincare Embeddings (NeurIPS); Nickel & Kiela (2018), Lorentz Model (ICML)",
+        "year": 2017,
+        "domain": "non_euclidean_geometry",
+        "code_patterns": [
+            r"\bpoincare_?(?:ball|dist|embed|exp_map)\w*",
+            r"\blorentz_?(?:dist|manifold|inner|embed)\w*",
+            r"\bmobius_add\w*",
+        ],
+        "prose_aliases": [
+            r"\bPoincar[eé]\s+(?:ball|disk|embedding)\b",
+            r"\bLorentz\s+(?:manifold|hyperboloid)\s+embedding\b",
+            r"\bhyperbolic\s+(?:embedding|attention|geometry)\b",
+            r"Nickel\s*(?:&|and)\s*Kiela",
+        ],
+        "search_seeds": [
+            "Poincare Embeddings Lorentz Model hyperbolic geometry Nickel Kiela 2017 2018",
+        ],
+        "required_stripped_baseline": "Euclidean embedding space of matched dimension with cosine distance",
+    },
+]
+
+# ---------------------------------------------------------------------------
+# Pseudo-Neuro Rebranding & Era/Hype Inflation Registries
+# Flagged whenever used WITHOUT citing the exact mathematical primitive AND
+# WITHOUT a stripped-baseline ablation receipt.
+# ---------------------------------------------------------------------------
+
+PSEUDO_NEURO_REBRAND_PATTERNS: List[Dict[str, Any]] = [
+    {
+        "id": "pseudo_neuro_dolphin_usws",
+        "label": "Dolphin Sleep / USWS Metaphor",
+        "patterns": [
+            r"(?i)\bdolphin[- ]?(?:style\s+)?(?:usws|sleep|consolidation)\b",
+            r"(?i)\bunihemispheric\s+slow[- ]wave\s+sleep\b",
+            r"(?i)\bslow[- ]wave\s+sleep\s+(?:consolidation|replay|training|continual)\b",
+            r"(?<![a-z])USWS(?![a-z])",
+        ],
+        "typical_underlying_math": "Offline experience replay + shadow weight copy + atomic checkpoint swap (Hinton et al. 1995; Schaul et al. 2015)",
+        "why_flagged": "Rebrands standard offline replay / shadow-weight updating as unihemispheric dolphin sleep.",
+    },
+    {
+        "id": "pseudo_neuro_swr",
+        "label": "Sharp-Wave Ripple (SWR) Metaphor",
+        "patterns": [
+            r"(?i)\bsharp[- ]wave\s+ripples?\b",
+            r"(?i)\bhippocampal\s+(?:replay|replayer|buffer|indexing)\b",
+            r"(?<![a-z])SWR(?=(?:[_\s-]*(?:replay|replayer|priority|buffer|consolidat|sleep|phase|wave)|\b))",
+        ],
+        "typical_underlying_math": "Prioritized Experience Replay (Schaul et al. 2015) with surprise/loss priority queue",
+        "why_flagged": "Rebrands prioritized experience replay as hippocampal sharp-wave ripples.",
+    },
+    {
+        "id": "pseudo_neuro_shy",
+        "label": "Synaptic Homeostasis (SHY) Metaphor",
+        "patterns": [
+            r"(?i)\bsynaptic\s+homeostasis\b",
+            r"(?i)\bsynaptic\s+(?:downscaling|renormalization|pruning\s+sleep)\b",
+            r"(?<![a-z])SHY(?=(?:[A-Z_]|(?:\s+(?:consolidat|woodbury|homeostasis|downscal|sleep|prun|regulariz))|\b))",
+        ],
+        "typical_underlying_math": "Weight decay / norm rescaling / Woodbury low-rank least-squares or EWC consolidation",
+        "why_flagged": "Rebrands weight decay, norm rescaling, or low-rank least-squares updates as synaptic homeostasis.",
+    },
+    {
+        "id": "pseudo_neuro_corpus_callosum",
+        "label": "Corpus Callosum / Bicameral Brain Metaphor",
+        "patterns": [
+            r"(?i)\bcorpus\s+callosum\b",
+            r"(?i)\bbicameral\s+(?:module|architecture|network|transformer|bridge|brain|head)\b",
+            r"(?i)\b(?:inter)?hemispheric\s+(?:bridge|gating|router|coupling)\b",
+        ],
+        "typical_underlying_math": "Dual-branch residual network / cross-attention bridge / two-stream MoE",
+        "why_flagged": "Rebrands a two-branch parallel residual block or cross-attention adapter as a corpus callosum / bicameral brain.",
+    },
+    {
+        "id": "pseudo_neuro_neurotransmitters",
+        "label": "Neurotransmitter (Dopamine / Norepinephrine / Acetylcholine) Metaphor",
+        "patterns": [
+            r"(?i)\bdopamine\b",
+            r"(?i)\bnorepinephrine\b",
+            r"(?i)\bacetylcholine\b",
+            r"(?i)\bserotonin\b",
+            r"(?i)\bneuromodulat(?:or|ory)\s+(?:wave|gate|controller|gain|signal)\b",
+        ],
+        "typical_underlying_math": "Scalar learning-rate schedule, entropy/temperature controller, or TD-error / gradient-norm gating",
+        "why_flagged": "Rebrands scalar learning-rate/temperature/gain schedules as biological neurotransmitters.",
+    },
+    {
+        "id": "pseudo_neuro_rem_dreaming",
+        "label": "REM Dreaming Metaphor",
+        "patterns": [
+            r"(?i)\bREM\s+(?:dream(?:ing|er)?|sleep|consolidation|replay|phase)\b",
+            r"(?i)\bdream(?:ing)?\s+(?:consolidation|replay|rehearsal|buffer)\b",
+            r"(?<![a-z])REMDream\w*",
+        ],
+        "typical_underlying_math": "Offline synthetic/perturbed rollout augmentation or verifier-filtered self-play (Dyna / Wake-Sleep)",
+        "why_flagged": "Rebrands offline rollout augmentation or self-play filtering as REM dreaming.",
+    },
+    {
+        "id": "pseudo_neuro_cortical_column",
+        "label": "Cortical Column / Microcircuit Metaphor",
+        "patterns": [
+            r"(?i)\bcortical\s+columns?\b",
+            r"(?i)\bneocortical\s+(?:column|microcircuit|layer|module)\b",
+            r"(?i)\bdendritic\s+(?:compartment|spine|gating)\b",
+            r"(?i)\bmemory\s+engrams?\b",
+        ],
+        "typical_underlying_math": "Grouped MLP / multi-head residual block / associative key-value lookup",
+        "why_flagged": "Rebrands standard grouped projections or residual MLP blocks as cortical columns or engrams.",
+    },
+    {
+        "id": "pseudo_neuro_consciousness",
+        "label": "Consciousness / Qualia Metaphor",
+        "patterns": [
+            r"(?i)\bconsciousness\b",
+            r"(?i)\bqualia\b",
+            r"(?i)\bsentien(?:ce|t)\s+(?:layer|loop|module|architecture|attention)\b",
+            r"(?i)\bcognitive\s+resonance\b",
+        ],
+        "typical_underlying_math": "Global workspace cross-attention or recurrent state broadcast",
+        "why_flagged": "Uses unfalsifiable consciousness/qualia terminology for standard neural broadcast or attention operations.",
+    },
+]
+
+ERA_HYPE_PATTERNS: List[Dict[str, Any]] = [
+    {
+        "id": "era_future_year",
+        "label": "Futuristic Era Inflation (e.g. 2080 AD / 2200 AD)",
+        "category": "era_inflation",
+        "patterns": [
+            r"(?i)\b20[6-9]\d\s*AD\b",
+            r"(?i)\b2[1-9]\d{2}\s*AD\b",
+            r"(?i)\b2[2-9](?:nd|rd|th)[- ]century\b",
+            r"(?i)\bpost[- ]autograd(?:[- ]2\d{3})?\b",
+            r"(?i)\bPost[- ]Loop\s+Gen(?:eration)?(?:[- ]\d+)?\b",
+        ],
+        "weight": 1.5,
+    },
+    {
+        "id": "hype_paradigm_shift",
+        "label": "Paradigm Shift Inflation",
+        "category": "grandiose_claim",
+        "patterns": [
+            r"(?i)\bparadigm[- ]shift(?:ing)?\b",
+            r"(?i)\bgame[- ]chang(?:er|ing)\b",
+            r"(?i)\bground[- ]?breaking\b",
+        ],
+        "weight": 1.0,
+    },
+    {
+        "id": "hype_first_ever",
+        "label": "Unverified First-Ever / Never-Done Claim",
+        "category": "unverified_priority",
+        "patterns": [
+            r"(?i)\bfirst[- ]ever\b",
+            r"(?i)\bfirst[- ]of[- ]its[- ]kind\b",
+            r"(?i)\bnever\s+(?:been\s+)?(?:done|tried|seen|published)\b",
+            r"(?i)\bbeyond\s+(?:the\s+)?(?:published\s+)?literature\b",
+            r"(?i)\b(?:our|my)\s+(?:own\s+)?(?:invention|discovery)\b",
+        ],
+        "weight": 1.25,
+    },
+    {
+        "id": "hype_breakthrough",
+        "label": "Unbacked Breakthrough / Revolutionary Claim",
+        "category": "grandiose_claim",
+        "patterns": [
+            r"(?i)\bbreakthrough\b",
+            r"(?i)\brevolutionar(?:y|izes?)\b",
+            r"(?i)\b(?:genuinely|truly|radically)\s+novel\b",
+            r"(?i)\bunprecedented\b",
+        ],
+        "weight": 1.0,
+    },
+    {
+        "id": "hype_quantum_inspired",
+        "label": "Quantum-Inspired Cargo-Cult Framing",
+        "category": "physics_hype",
+        "patterns": [
+            r"(?i)\bquantum[- ]inspired\b",
+            r"(?i)\bquantum[- ]grade\b",
+            r"(?i)\bquantum[- ]like\s+(?:attention|tunneling|entanglement|interference)\b",
+        ],
+        "weight": 1.25,
+    },
 ]
 
 
@@ -929,10 +1815,94 @@ def _compiled_registry() -> List[Tuple[Dict[str, Any], List[Pattern[str]], List[
     return compiled
 
 
+@lru_cache(maxsize=1)
+def _compiled_pseudo_neuro() -> List[Tuple[Dict[str, Any], List[Pattern[str]]]]:
+    return [
+        (entry, [re.compile(p) for p in entry.get("patterns", ())])
+        for entry in PSEUDO_NEURO_REBRAND_PATTERNS
+    ]
+
+
+@lru_cache(maxsize=1)
+def _compiled_era_hype() -> List[Tuple[Dict[str, Any], List[Pattern[str]]]]:
+    return [
+        (entry, [re.compile(p) for p in entry.get("patterns", ())])
+        for entry in ERA_HYPE_PATTERNS
+    ]
+
+
 def _snippet(haystack: str, m: re.Match[str], radius: int = 45) -> str:
     s = max(0, m.start() - radius)
     e = min(len(haystack), m.end() + radius)
     return haystack[s:e].replace("\n", " ").strip()
+
+
+def match_pseudo_neuro_rebrands(text: str, code: str = "") -> List[Dict[str, Any]]:
+    """Detect cargo-cult neuroscience/biology rebranding terminology in prose or code."""
+    haystack = (text or "") if (not code or code == text) else f"{text or ''}\n{code}"
+    if not haystack:
+        return []
+    matches: List[Dict[str, Any]] = []
+    for entry, pats in _compiled_pseudo_neuro():
+        hits: List[Dict[str, Any]] = []
+        seen_spans: set[tuple[int, int]] = set()
+        for pat in pats:
+            for m in pat.finditer(haystack):
+                span = (m.start(), m.end())
+                if span in seen_spans:
+                    continue
+                seen_spans.add(span)
+                line_no = haystack[: m.start()].count("\n") + 1
+                hits.append({
+                    "phrase": m.group(0),
+                    "line": line_no,
+                    "snippet": _snippet(haystack, m),
+                })
+        if hits:
+            matches.append({
+                "id": entry["id"],
+                "label": entry["label"],
+                "typical_underlying_math": entry["typical_underlying_math"],
+                "why_flagged": entry["why_flagged"],
+                "n_matches": len(hits),
+                "phrases": sorted({h["phrase"] for h in hits}),
+                "hits": hits[:8],
+            })
+    return matches
+
+
+def match_era_hype(text: str, code: str = "") -> List[Dict[str, Any]]:
+    """Detect futuristic era inflation and grandiose unbacked novelty claims."""
+    haystack = (text or "") if (not code or code == text) else f"{text or ''}\n{code}"
+    if not haystack:
+        return []
+    matches: List[Dict[str, Any]] = []
+    for entry, pats in _compiled_era_hype():
+        hits: List[Dict[str, Any]] = []
+        seen_spans: set[tuple[int, int]] = set()
+        for pat in pats:
+            for m in pat.finditer(haystack):
+                span = (m.start(), m.end())
+                if span in seen_spans:
+                    continue
+                seen_spans.add(span)
+                line_no = haystack[: m.start()].count("\n") + 1
+                hits.append({
+                    "phrase": m.group(0),
+                    "line": line_no,
+                    "snippet": _snippet(haystack, m),
+                })
+        if hits:
+            matches.append({
+                "id": entry["id"],
+                "label": entry["label"],
+                "category": entry["category"],
+                "weight": float(entry.get("weight", 1.0)),
+                "n_matches": len(hits),
+                "phrases": sorted({h["phrase"] for h in hits}),
+                "hits": hits[:8],
+            })
+    return matches
 
 
 def match_textbook_primitives(text: str, code: str = "") -> List[Dict[str, Any]]:

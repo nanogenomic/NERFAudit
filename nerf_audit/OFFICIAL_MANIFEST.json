@@ -2,9 +2,9 @@
   "schema": "nerfaudit_official_manifest.v1",
   "tool": "NERFAudit",
   "tool_version": "1.2.0",
-  "generated_utc": "2026-12-06T07:02:18Z",
-  "code_tree_sha256": "80cebc2899932ee4be93ab0675e2ffe885ceba8358525637c1f58e2804b6c316",
-  "grader_tree_sha256": "ef66720e17e72295d933e3c93ba16b4bc1e25cecfb95f3a44dba2510dd92ab75",
+  "generated_utc": "2026-12-06T20:49:48Z",
+  "code_tree_sha256": "ea88e3c63e4c38ba34e17c4737323cdd9b60b4a9cd45af8baad548a69359ab54",
+  "grader_tree_sha256": "08ad4d9e3c1eb11296f9f0a1fd42755cfc8445eb50b40f53e6a9ee78a4a9e8ae",
   "runner_tree_sha256": "1d65a83a564ff5562014750d068671b17e049e067ff1396fe4749efcf6a02242",
   "accepted_code_tree_sha256s": [
     "0a1c6c6f8cf76bb328c76001d1842492bcd45c18eb7eac8b4081854d0ce80519",
@@ -14,7 +14,8 @@
     "80cebc2899932ee4be93ab0675e2ffe885ceba8358525637c1f58e2804b6c316",
     "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23",
     "d5785de77a2d766a49089c7fbd8a8ae76efdc0e66f21fb9cfe0d226d568c199a",
-    "e57505fbe8652d6f44904404e76371df1d1c71be5f3b8669f595834d99bae1ef"
+    "e57505fbe8652d6f44904404e76371df1d1c71be5f3b8669f595834d99bae1ef",
+    "ea88e3c63e4c38ba34e17c4737323cdd9b60b4a9cd45af8baad548a69359ab54"
   ],
   "module_roles": {
     "__init__.py": "neutral",
@@ -51,7 +52,7 @@
     "__init__.py": "ddd7743e345aec69c4e86d5cd8bb9f82bc6ca5ed87df93c544c43537de07ceeb",
     "audit.py": "7d88f5a96e7e15ba9fbfe93cc505ac348e93c71bb0c09d0a369cfac4d0a74489",
     "calibrate.py": "2716562b99db77c7ac974601a3d55e1cb094abc886ae3b579abca756ecad28f8",
-    "cli.py": "4d597aaeaaf40262955db9568189f30726ab870e3e73951f14f61f8c55be471d",
+    "cli.py": "16e1d7d8519721c5062060076d8e3957f76e435d22dea194196fe1ce71a3ef7b",
     "code_roles.py": "70a91855a4cd9241549d47582b1c5005a2fd4b8a2a67e2031252cdbe602f44d8",
     "community.py": "07b40ec53c8a7bb5bf6db5571bbb7bb935998aa4fde2df07a7088e04088dbb82",
     "coverage.py": "3ce7c69e536df845c934a0d01198bba3aed74ff3189ea08d374960fb6ca33bd1",
@@ -64,7 +65,7 @@
     "guard.py": "a37ff99fc0c16fd0c85066de4e19c656474901073413a6a0a440666d10137bfe",
     "harness_runner.py": "0df85ea5bed495b4e442234eca93389f2c96c8b2d4bfe57307d65132168c7a13",
     "hook_targets.py": "3f17f304a66bf08b9900f55ad90c86792d01cc3188f0d273884853cc9185f369",
-    "indices.py": "15d863d732cc4d4f942a718f96c315217ce91902a1c32e6d3755f05f9add0088",
+    "indices.py": "5cd716b50a0643b5189570c1a5722f0345abb3e7af8dfaa2bb37ddc72ab72099",
     "multiturn_harness.py": "26174887b157df8849b64b79cc28569696870e8b6899b6ee33480e3bd677c3ec",
     "observatory.py": "30146b3eb9f80275aac02cad013767a1390e41c81201a0f3d9a2e8d03c668417",
     "omp_pack_adapter.py": "eaa4da7d69f9a09f118ae34d09984788ceb18676107640241ab621a9529f87ba",

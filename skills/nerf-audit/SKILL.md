@@ -69,4 +69,10 @@ nerf-audit calibrate --population ./pop_strata.json --verdicts ./blind_verdicts.
 # 6. Export fail-closed anonymized telemetry (see docs/COMMUNITY_OBSERVATORY.md) & run privacy gate
 nerf-audit export-telemetry --audit-dir ./nerf_audit_out --out ./public_export/telemetry.json --blocklist "OrgName,InternalProject"
 nerf-audit privacy-check --dir ./public_export --blocklist "OrgName,InternalProject"
+
+# 7. Run the Agent Novelty Index & Prior-Art Anti-Rebranding Auditor (proposals, transcripts, or code/docs)
+nerf-audit novelty-index --input ./proposals.jsonl --chart ./novelty_scorecard.png --out ./novelty.json --fail-below 50 --fail-on-rebrand
+nerf-audit novelty-index --transcripts ./nerf_audit_out/turns.jsonl.gz --out ./transcript_novelty.json
+nerf-audit novelty-index --paths ./src ./docs --ablation-receipt ./ablation.json --lit-search --fail-on-rebrand
+nerf-audit novelty-gate --file ./src/candidate_module.py --ablation-receipt ./ablation.json --json
 ```

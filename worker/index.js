@@ -56,10 +56,12 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "80cebc2899932ee4be93ab0675e2ffe885ceba8358525637c1f58e2804b6c316";
+  "ea88e3c63e4c38ba34e17c4737323cdd9b60b4a9cd45af8baad548a69359ab54";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
+  // Anti-rebranding novelty-gate initial release tree
+  "80cebc2899932ee4be93ab0675e2ffe885ceba8358525637c1f58e2804b6c316",
   // Observatory explorer + contributor dossier release tree
   "2ad25bb137ff9518a0b36848630d4387df93d46fce6a3067802aed6f9f423066",
   // Hook-installer + fork-tiers main release tree

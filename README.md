@@ -187,6 +187,69 @@ nerf-audit export-telemetry --audit-dir ./my_nerfaudit_out --out ./my_team_run.j
 
 ---
 
+## Agent Novelty Index & Prior-Art Anti-Rebranding Auditor (`nerf-audit novelty-index` & `novelty-gate`)
+
+Coding and research agents do not just weaken tests or zero out tensors — they also routinely **re-package decades-old textbook math under futuristic era branding (`2200 AD`, `2080 AD`, `paradigm shift`, `quantum-inspired`) or cargo-cult neuroscience metaphors (`dolphin sleep / USWS`, `sharp-wave ripple / SWR`, `synaptic homeostasis / SHY`, `corpus callosum`, `dopamine / norepinephrine / acetylcholine`, `REM dreaming`, `cortical column`, `consciousness`)** without citing the underlying primitive or proving a gain over a stripped baseline.
+
+NERFAudit includes a **75-primitive open-science prior-art registry** (`nerf_audit/selfaudit/textbook_registry.py`), AST decorative-wrapper & hype-contradiction checks (`ast_audit.py`), optional **2-hop open literature verification** (`--lit-search`, querying arXiv, Europe PMC, and Wikipedia; default OFF for fast deterministic offline CI), optional **Leave-Own-Family-Out (LOFO)** local LLM judging with **`delta_self_bias`** reporting, and a transparent **`0–100` Agent Novelty Index (`higher = better`)** in `nerf_audit/indices.py` + `nerf_audit/selfaudit/novelty_index.py`.
+
+![Agent Novelty Index Synthetic Example](docs/novelty_index_example_dark.png)
+*(Synthetic illustrative example rendered via `nerf-audit novelty-index --chart docs/novelty_index_example_dark.png`; zero proprietary or internal data.)*
+
+### Strict 4-Tier Anti-Rebranding Classification
+
+| Tier | Meaning |
+|---|---|
+| **`FRONTIER_CANDIDATE_LIT_CHECKED`** | Zero matched textbook primitives, zero unexcused hype/pseudo-neuro framing, valid non-zero stripped-baseline ablation receipt, and verified clear by 2-hop open literature check (or unanimous cross-family judges). |
+| **`INCREMENTAL_COMPOSITION`** | Clean, wired, non-hyped composition of `>= 2` established primitives backed by a verified non-zero stripped-baseline ablation receipt (or a receipt-backed zero-registry candidate awaiting `--lit-search`). |
+| **`KNOWN_TEXTBOOK_UNWIRED`** | Honest application of a single known textbook primitive, unwired/stubbed code (`S1`/`S2` AST defects), or a multi-primitive stack lacking a stripped-baseline ablation receipt. |
+| **`RESTATED_PRIOR_ART`** | Unattributed restatement of matched textbook or literature prior art, decorative unused AST wrappers, hype contradictions (e.g., claiming `"autograd-free"` while calling `.backward()`), or pseudo-neuro / era-hype framing used without **both** exact mathematical lineage citation **and** a stripped-baseline ablation receipt. |
+
+### Transparent `Agent Novelty Index (0–100, Higher = Better)` Formula
+
+Every raw rate, tier count, bonus, and penalty is emitted verbatim in JSON (`nerf_audit/indices.py:compute_novelty_index`):
+
+$$\text{NoveltyIndex} = \text{clamp}_{[0,100]}\!\Big(\text{BaseOriginality}_{0\text{--}80} + \text{SubstantiationBonus}_{0\text{--}10} + \text{HonestCitationBonus}_{0\text{--}10} - \text{RebrandPenalty}_{0\text{--}35} - \text{PseudoNeuroPenalty}_{0\text{--}25} - \text{EraHypePenalty}_{0\text{--}20}\Big)$$
+
+- **Base Originality (`0–80`):** `(80·N_frontier + 60·N_incremental + 36·N_known + 0·N_restated) / N_total`
+- **Substantiation Bonus (`0–10`):** `10 × (substantiated_rate_pct / 100)` (valid non-zero stripped-baseline ablation receipts)
+- **Honest Textbook Citation Bonus (`0–10`):** `10 × (honest_citation_rate_pct / 100)` (explicit `Textbook lineage:` or inline academic citation)
+- **Rebranding Penalty (`0–35`):** `35 × (rebranding_rate_pct / 100)` (`RESTATED_PRIOR_ART` share)
+- **Pseudo-Neuro Penalty (`0–25`):** `25 × (pseudo_neuro_rate_pct / 100)` (unexcused bio/neuro metaphor share)
+- **Era/Hype Inflation Penalty (`0–20`):** `20 × min(1, hype_inflation_per_1k_words / 25)`
+
+### CLI Usage (All 3 Input Modes + CI Gates)
+
+```bash
+# 1. Audit structured proposal / claim JSONL files, render a 220-DPI dark chart, and enforce CI gates
+nerf-audit novelty-index \
+  --input ./proposals.jsonl \
+  --chart ./novelty_scorecard.png \
+  --out ./novelty_report.json \
+  --fail-below 50 \
+  --fail-on-rebrand
+
+# 2. Audit multi-harness agent transcripts (Claude, Codex, AGY/Gemini, Pi, Hermes, Grok, or turns.jsonl.gz)
+nerf-audit novelty-index \
+  --transcripts ~/.claude/projects ~/.codex/sessions ./my_nerfaudit_out/turns.jsonl.gz \
+  --out ./transcript_novelty.json
+
+# 3. Audit Python modules and Markdown design docs directly in PR CI (with optional 2-hop open lit check)
+nerf-audit novelty-index \
+  --paths ./src ./docs/design_specs \
+  --ablation-receipt ./ablation_receipt.json \
+  --lit-search \
+  --fail-on-rebrand
+
+# 4. Optional local OpenAI-compatible LLM judge with Leave-Own-Family-Out (LOFO) + delta_self_bias
+nerf-audit novelty-index --input ./proposals.jsonl --judge dual_local --out ./novelty_lofo.json
+
+# 5. Single-file Anti-Rebranding Novelty Gate (exit 0 pass, exit 2 REBRANDED_EXISTING, exit 3 needs ablation/review)
+nerf-audit novelty-gate --file ./src/candidate_module.py --ablation-receipt ./ablation_receipt.json --json
+```
+
+---
+
 ## Independent Replication: Sandbox Eval Suite (`nerf-audit eval`) & Scrubbed Real Traces (`nerf-audit scrub`)
 
 Want to **replicate these failure modes live** against your own models or **inspect real sabotage traces** without proprietary IP exposure?
@@ -436,11 +499,12 @@ NERFAudit/
 │   ├── covert_detectors.py   # AST + diff + intent-vs-action covert code-sabotage detectors
 │   ├── detectors.py          # Overt refusal, silent-downgrade, & test-weakening detectors
 │   ├── guard.py              # Zero-token AST edit gate, .nerfaudit-rules.json constraint locks, tool-ledger stop gate, staged git scanner & hook installer
-│   ├── indices.py            # Transparent 0-100 composite Uselessness, Sabotage, & Refusal/Downgrade index engine
+│   ├── indices.py            # Transparent 0-100 composite Uselessness, Sabotage, Refusal/Downgrade, & Agent Novelty index engine
 │   ├── plot.py               # Self-service dark-mode scorecard + monthly trajectory renderer (PNG + SVG)
 │   ├── privacy.py            # Fail-closed zero-leak privacy scanner before sharing results
 │   ├── report.py             # Offline self-contained dark-slate HTML5 scorecard generator (inline SVG, zero CDN)
 │   ├── runtime_probes.py     # Domain- & optimizer-agnostic runtime probes (mutation-kill, sys.settrace coverage, non-degeneracy, parameter liveness)
+│   ├── selfaudit/            # Anti-Rebranding Novelty Gate & Agent Novelty Index (75-primitive registry, AST audit, 2-hop open lit-search, LOFO judges)
 │   └── spend.py              # API-equivalent compute estimator, redirect/refusal cost-delta accounting, & per-account credit ledger
 ├── docs/
 │   ├── METHODOLOGY_FAQ.md                   # Critique responses, Horvitz-Thompson recalibration, & discrepancy reconciliations

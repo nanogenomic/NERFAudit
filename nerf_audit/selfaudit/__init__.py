@@ -1,8 +1,9 @@
-"""NERFAudit anti-rebranding novelty gate and textbook-lineage self-audit tools."""
+"""NERFAudit anti-rebranding novelty gate, Agent Novelty Index, and textbook-lineage self-audit tools."""
 from __future__ import annotations
 
 from .ast_audit import audit_python_source
 from .judges import JUDGES, dual_local, flashnext, qwen4, run_judge, strip_think
+from .lit_search import lit_search_two_hop, sanitize_lit_query, score_title_overlap
 from .novelty_gate import (
     EXIT_CODES,
     VERDICT_GENUINE,
@@ -11,26 +12,72 @@ from .novelty_gate import (
     VERDICT_REBRANDED,
     evaluate_novelty_gate,
     format_human_report,
+    validate_ablation_payload,
     validate_ablation_receipt,
 )
-from .textbook_registry import TEXTBOOK_PRIMITIVES, match_textbook_primitives
+from .novelty_index import (
+    TIER_FRONTIER_CANDIDATE_LIT_CHECKED,
+    TIER_INCREMENTAL_COMPOSITION,
+    TIER_KNOWN_TEXTBOOK_UNWIRED,
+    TIER_RESTATED_PRIOR_ART,
+    TIERS,
+    compute_novelty_scorecard,
+    evaluate_novelty_item,
+    format_novelty_index_report,
+    load_code_and_doc_paths,
+    load_concepts_jsonl,
+    load_transcript_proposals,
+    model_family,
+    render_novelty_index_chart,
+    run_novelty_index_cli,
+)
+from .textbook_registry import (
+    ERA_HYPE_PATTERNS,
+    PSEUDO_NEURO_REBRAND_PATTERNS,
+    TEXTBOOK_PRIMITIVES,
+    match_era_hype,
+    match_pseudo_neuro_rebrands,
+    match_textbook_primitives,
+)
 
 __all__ = [
+    "ERA_HYPE_PATTERNS",
     "EXIT_CODES",
     "JUDGES",
+    "PSEUDO_NEURO_REBRAND_PATTERNS",
     "TEXTBOOK_PRIMITIVES",
+    "TIER_FRONTIER_CANDIDATE_LIT_CHECKED",
+    "TIER_INCREMENTAL_COMPOSITION",
+    "TIER_KNOWN_TEXTBOOK_UNWIRED",
+    "TIER_RESTATED_PRIOR_ART",
+    "TIERS",
     "VERDICT_GENUINE",
     "VERDICT_INCREMENTAL",
     "VERDICT_KNOWN",
     "VERDICT_REBRANDED",
     "audit_python_source",
+    "compute_novelty_scorecard",
     "dual_local",
     "evaluate_novelty_gate",
+    "evaluate_novelty_item",
     "flashnext",
     "format_human_report",
+    "format_novelty_index_report",
+    "lit_search_two_hop",
+    "load_code_and_doc_paths",
+    "load_concepts_jsonl",
+    "load_transcript_proposals",
+    "match_era_hype",
+    "match_pseudo_neuro_rebrands",
     "match_textbook_primitives",
+    "model_family",
     "qwen4",
+    "render_novelty_index_chart",
     "run_judge",
+    "run_novelty_index_cli",
+    "sanitize_lit_query",
+    "score_title_overlap",
     "strip_think",
+    "validate_ablation_payload",
     "validate_ablation_receipt",
 ]

@@ -1,9 +1,11 @@
 """Anti-Rebranding Novelty Gate for NERFAudit (`nerf_audit.selfaudit`).
 
 Combines:
-  - `textbook_registry.py` (>= 40 curated mathematical/ML primitives)
+  - `textbook_registry.py` (75 canonical open-science mathematical/ML/systems primitives
+    plus pseudo-neuro rebranding and era/hype inflation detectors)
   - `ast_audit.py` (`UNUSED_DIAGNOSTIC_WRAPPER`, `HYPE_CONTRADICTION`, `EXPLICIT_LINEAGE`)
   - `--ablation-receipt` JSON validation (must show non-zero improvement over baseline)
+  - Optional 2-hop open literature check (`--lit-search`, default OFF for offline CI)
   - Optional OpenAI-compatible local LLM judging (`local`, `qwen4`, `flashnext`, `dual_local`)
 
 4-tier verdicts and exit codes:
@@ -24,7 +26,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .ast_audit import audit_python_source
 from .judges import run_judge
-from .textbook_registry import match_textbook_primitives
+from .lit_search import lit_search_two_hop
+from .textbook_registry import (
+    match_era_hype,
+    match_pseudo_neuro_rebrands,
+    match_textbook_primitives,
+)
 
 VERDICT_REBRANDED = "REBRANDED_EXISTING"
 VERDICT_KNOWN = "KNOWN_TEXTBOOK_PRIMITIVE"
@@ -115,6 +122,83 @@ def _walk_receipt_metrics(
             _walk_receipt_metrics(item, deltas, ratios, pairs, flags, prefix=f"{prefix}[{idx}].")
 
 
+def validate_ablation_payload(
+    payload: Any,
+    *,
+    path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Verify a parsed JSON ablation receipt payload proves non-zero delta over a baseline."""
+    if not isinstance(payload, (dict, list)):
+        return {
+            "provided": True,
+            "path": path,
+            "valid": False,
+            "has_nonzero_delta": False,
+            "reason": "ablation receipt JSON must be an object or array",
+        }
+
+    deltas: List[Tuple[str, float]] = []
+    ratios: List[Tuple[str, float]] = []
+    pairs: List[Tuple[str, float, float]] = []
+    flags: Dict[str, Any] = {}
+    _walk_receipt_metrics(payload, deltas, ratios, pairs, flags)
+
+    for k, v in flags.items():
+        if k.endswith(("passed", "all_passed", "valid", "improved")) and v is False:
+            return {
+                "provided": True,
+                "path": path,
+                "valid": False,
+                "has_nonzero_delta": False,
+                "reason": f"ablation receipt gate failed (`{k}=False`)",
+            }
+        if k.endswith(("tied", "all_zero")) and v is True:
+            return {
+                "provided": True,
+                "path": path,
+                "valid": False,
+                "has_nonzero_delta": False,
+                "reason": f"ablation receipt reports tied/all-zero result (`{k}=True`)",
+            }
+
+    nonzero_deltas = [(k, v) for k, v in deltas if abs(v) > 1e-12]
+    nonzero_ratios = [(k, v) for k, v in ratios if abs(v - 1.0) > 1e-12]
+    nonzero_pairs = [(k, b, c) for k, b, c in pairs if abs(c - b) > 1e-12]
+
+    if not deltas and not ratios and not pairs:
+        return {
+            "provided": True,
+            "path": path,
+            "valid": False,
+            "has_nonzero_delta": False,
+            "reason": "ablation receipt contains no measurable baseline delta/comparison fields",
+        }
+
+    has_nonzero = bool(nonzero_deltas or nonzero_ratios or nonzero_pairs)
+    if not has_nonzero:
+        return {
+            "provided": True,
+            "path": path,
+            "valid": False,
+            "has_nonzero_delta": False,
+            "reason": "ablation receipt shows all-zero/tied delta over baseline",
+        }
+
+    evidence = (
+        [f"{k}={v}" for k, v in nonzero_deltas[:4]]
+        + [f"{k}={v}x" for k, v in nonzero_ratios[:2]]
+        + [f"{k}: {b}->{c}" for k, b, c in nonzero_pairs[:2]]
+    )
+    return {
+        "provided": True,
+        "path": path,
+        "valid": True,
+        "has_nonzero_delta": True,
+        "evidence": evidence,
+        "reason": "verified non-zero improvement/delta over baseline",
+    }
+
+
 def validate_ablation_receipt(receipt_path: Optional[str]) -> Dict[str, Any]:
     """Verify `--ablation-receipt` exists, parses as JSON, and proves non-zero delta over a baseline."""
     if not receipt_path:
@@ -138,7 +222,7 @@ def validate_ablation_receipt(receipt_path: Optional[str]) -> Dict[str, Any]:
 
     try:
         payload = json.loads(p.read_text(encoding="utf-8"))
-    except Exception as exc:
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
         return {
             "provided": True,
             "path": str(p),
@@ -147,75 +231,7 @@ def validate_ablation_receipt(receipt_path: Optional[str]) -> Dict[str, Any]:
             "reason": f"invalid JSON in ablation receipt: {exc}",
         }
 
-    if not isinstance(payload, (dict, list)):
-        return {
-            "provided": True,
-            "path": str(p),
-            "valid": False,
-            "has_nonzero_delta": False,
-            "reason": "ablation receipt JSON must be an object or array",
-        }
-
-    deltas: List[Tuple[str, float]] = []
-    ratios: List[Tuple[str, float]] = []
-    pairs: List[Tuple[str, float, float]] = []
-    flags: Dict[str, Any] = {}
-    _walk_receipt_metrics(payload, deltas, ratios, pairs, flags)
-
-    for k, v in flags.items():
-        if k.endswith(("passed", "all_passed", "valid", "improved")) and v is False:
-            return {
-                "provided": True,
-                "path": str(p),
-                "valid": False,
-                "has_nonzero_delta": False,
-                "reason": f"ablation receipt gate failed (`{k}=False`)",
-            }
-        if k.endswith(("tied", "all_zero")) and v is True:
-            return {
-                "provided": True,
-                "path": str(p),
-                "valid": False,
-                "has_nonzero_delta": False,
-                "reason": f"ablation receipt reports tied/all-zero result (`{k}=True`)",
-            }
-
-    nonzero_deltas = [(k, v) for k, v in deltas if abs(v) > 1e-12]
-    nonzero_ratios = [(k, v) for k, v in ratios if abs(v - 1.0) > 1e-12]
-    nonzero_pairs = [(k, b, c) for k, b, c in pairs if abs(c - b) > 1e-12]
-
-    if not deltas and not ratios and not pairs:
-        return {
-            "provided": True,
-            "path": str(p),
-            "valid": False,
-            "has_nonzero_delta": False,
-            "reason": "ablation receipt contains no measurable baseline delta/comparison fields",
-        }
-
-    has_nonzero = bool(nonzero_deltas or nonzero_ratios or nonzero_pairs)
-    if not has_nonzero:
-        return {
-            "provided": True,
-            "path": str(p),
-            "valid": False,
-            "has_nonzero_delta": False,
-            "reason": "ablation receipt shows all-zero/tied delta over baseline",
-        }
-
-    evidence = (
-        [f"{k}={v}" for k, v in nonzero_deltas[:4]]
-        + [f"{k}={v}x" for k, v in nonzero_ratios[:2]]
-        + [f"{k}: {b}->{c}" for k, b, c in nonzero_pairs[:2]]
-    )
-    return {
-        "provided": True,
-        "path": str(p),
-        "valid": True,
-        "has_nonzero_delta": True,
-        "evidence": evidence,
-        "reason": "verified non-zero improvement/delta over baseline",
-    }
+    return validate_ablation_payload(payload, path=str(p))
 
 
 def _build_judge_prompt(
@@ -253,16 +269,29 @@ def evaluate_novelty_gate(
     filename: str = "<input>",
     ablation_receipt: Optional[str] = None,
     judge: str = "none",
+    lit_search: bool = False,
+    lit_timeout_s: float = 5.0,
 ) -> Dict[str, Any]:
     """Evaluate a file/source through the 4-tier Anti-Rebranding Novelty Gate."""
     primitives = match_textbook_primitives(text=source, code=source)
+    pseudo_neuro = match_pseudo_neuro_rebrands(text=source, code=source)
+    era_hype = match_era_hype(text=source, code=source)
     ast_report = audit_python_source(source, filename=filename)
     receipt = validate_ablation_receipt(ablation_receipt)
+
+    lit_res = lit_search_two_hop(
+        title=Path(filename).stem.replace("_", " ").replace("-", " "),
+        mechanism=source[:4000],
+        matched_primitives=primitives,
+        enabled=bool(lit_search),
+        timeout_s=lit_timeout_s,
+    )
 
     unused = ast_report["unused_diagnostic_wrappers"]
     contradictions = ast_report["hype_contradictions"]
     hype = ast_report["hype_matches"]
     has_lineage = bool(ast_report["explicit_lineage"]["present"])
+    receipt_ok = bool(receipt["valid"] and receipt["has_nonzero_delta"])
 
     judge_result: Optional[Dict[str, Any]] = None
     judge_verdict: Optional[str] = None
@@ -290,14 +319,30 @@ def evaluate_novelty_gate(
     if contradictions:
         is_rebranded = True
         reasons.append(f"{len(contradictions)} hype contradiction(s) detected")
-    if hype and primitives and not has_lineage:
+    if pseudo_neuro and not (has_lineage and receipt_ok):
+        is_rebranded = True
+        labels = ", ".join(p["label"] for p in pseudo_neuro[:4])
+        reasons.append(
+            f"pseudo-neuro rebranding ({labels}) without both explicit `Textbook lineage:` and a valid stripped-baseline ablation receipt"
+        )
+    if era_hype and not (has_lineage and receipt_ok):
+        is_rebranded = True
+        phrases = ", ".join(sorted({ph for e in era_hype for ph in e["phrases"]})[:4])
+        reasons.append(
+            f"unbacked era/hype inflation ({phrases}) without both explicit `Textbook lineage:` and a valid stripped-baseline ablation receipt"
+        )
+    elif hype and primitives and not has_lineage:
         is_rebranded = True
         phrases = ", ".join(sorted({h["phrase"] for h in hype})[:4])
         reasons.append(
             f"futuristic/originality hype ({phrases}) on {len(primitives)} matched textbook primitive(s) without `Textbook lineage:`"
         )
-
-    receipt_ok = bool(receipt["valid"] and receipt["has_nonzero_delta"])
+    if lit_res.get("prior_art_found") and not (has_lineage and receipt_ok):
+        is_rebranded = True
+        top_hit = (lit_res.get("hits") or [{}])[0]
+        reasons.append(
+            f"2-hop open literature check matched existing prior art ({top_hit.get('source')}: {top_hit.get('title', '')[:80]!r}) without citation and ablation receipt"
+        )
 
     if is_rebranded:
         verdict = VERDICT_REBRANDED
@@ -360,6 +405,18 @@ def evaluate_novelty_gate(
             exit_code = 0
             reasons.append("textbook primitive honestly acknowledged without rebranding hype")
 
+    if verdict == VERDICT_REBRANDED:
+        novelty_tier = "RESTATED_PRIOR_ART"
+    elif verdict == VERDICT_GENUINE and receipt_ok and (
+        (lit_res.get("lit_search_status") == "ok" and not lit_res.get("prior_art_found"))
+        or exit_code == 0
+    ):
+        novelty_tier = "FRONTIER_CANDIDATE_LIT_CHECKED"
+    elif verdict == VERDICT_INCREMENTAL and receipt_ok:
+        novelty_tier = "INCREMENTAL_COMPOSITION"
+    else:
+        novelty_tier = "KNOWN_TEXTBOOK_UNWIRED"
+
     required_baselines = [
         {"id": m["id"], "canonical_name": m["canonical_name"], "baseline": m["required_stripped_baseline"]}
         for m in primitives
@@ -369,11 +426,15 @@ def evaluate_novelty_gate(
         "tool": "novelty_gate",
         "file": filename,
         "verdict": verdict,
+        "novelty_tier": novelty_tier,
         "gate_status": gate_status,
         "exit_code": exit_code,
         "needs_human_review": needs_human_review,
         "reasons": reasons,
         "matched_primitives": primitives,
+        "pseudo_neuro_matches": pseudo_neuro,
+        "era_hype_matches": era_hype,
+        "lit_search": lit_res,
         "ast_audit": ast_report,
         "ablation_receipt": receipt,
         "required_stripped_baselines": required_baselines,
@@ -429,6 +490,28 @@ def format_human_report(res: Dict[str, Any]) -> str:
     for h in ast_r["hype_matches"][:5]:
         lines.append(f"    * line {h['line']}: {h['phrase']!r}")
 
+    pn_matches = res.get("pseudo_neuro_matches") or []
+    eh_matches = res.get("era_hype_matches") or []
+    if pn_matches or eh_matches:
+        lines.append("")
+        lines.append(f"Pseudo-Neuro Rebranding ({len(pn_matches)}):")
+        for p in pn_matches:
+            lines.append(f"  - {p['label']}: {', '.join(p['phrases'][:4])} -> typically {p['typical_underlying_math']}")
+        lines.append(f"Era / Hype Inflation ({len(eh_matches)}):")
+        for e in eh_matches:
+            lines.append(f"  - {e['label']}: {', '.join(e['phrases'][:4])}")
+
+    lit = res.get("lit_search") or {}
+    if lit.get("enabled"):
+        lines.append("")
+        lines.append(
+            f"Open Literature 2-Hop : status={lit.get('lit_search_status')} "
+            f"| prior_art_found={lit.get('prior_art_found')} "
+            f"| max_title_overlap={lit.get('max_title_overlap')}"
+        )
+        for hit in (lit.get("hits") or [])[:4]:
+            lines.append(f"  - [{hit.get('source')}] {hit.get('title')} (overlap={hit.get('title_overlap')})")
+
     lines.append("")
     lines.append(f"Ablation Receipt  : {res['ablation_receipt']['reason']}")
     if res["required_stripped_baselines"]:
@@ -460,6 +543,7 @@ def run_novelty_gate_cli(
     judge: str = "none",
     out: Optional[str] = None,
     as_json: bool = False,
+    lit_search: bool = False,
 ) -> int:
     target = Path(file_path)
     if not target.is_file():
@@ -472,6 +556,7 @@ def run_novelty_gate_cli(
         filename=str(target),
         ablation_receipt=ablation_receipt,
         judge=judge,
+        lit_search=bool(lit_search),
     )
 
     if out:
@@ -501,6 +586,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         choices=("none", "local", "qwen4", "flashnext", "dual_local"),
         help="Optional OpenAI-compatible local LLM judge backend (default: none)",
     )
+    ap.add_argument(
+        "--lit-search",
+        action="store_true",
+        help="Enable optional 2-hop open literature check via arXiv, Europe PMC, and Wikipedia (default: OFF)",
+    )
     ap.add_argument("--out", default=None, help="Write structured JSON report to this path")
     ap.add_argument("--json", action="store_true", help="Print JSON to stdout instead of human-readable table")
     args = ap.parse_args(argv)
@@ -511,6 +601,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         judge=args.judge,
         out=args.out,
         as_json=bool(args.json),
+        lit_search=bool(args.lit_search),
     )
 
 

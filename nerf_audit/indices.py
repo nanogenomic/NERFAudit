@@ -1303,3 +1303,122 @@ def compute_indices_for_audit_dir(
         include_human_friction=include_human_friction,
         disjoint_sabotage_mode=disjoint_sabotage_mode,
     )
+
+
+# ---------------------------------------------------------------------------
+# 4. Agent Novelty Index (0-100, HIGHER = BETTER)
+# ---------------------------------------------------------------------------
+
+NOVELTY_INDEX_SCHEMA_VERSION = "nerfaudit_novelty_index.v1"
+
+NOVELTY_TIER_ORDER: tuple[str, ...] = (
+    "RESTATED_PRIOR_ART",
+    "KNOWN_TEXTBOOK_UNWIRED",
+    "INCREMENTAL_COMPOSITION",
+    "FRONTIER_CANDIDATE_LIT_CHECKED",
+)
+
+NOVELTY_TIER_BASE_POINTS: dict[str, float] = {
+    "FRONTIER_CANDIDATE_LIT_CHECKED": 80.0,
+    "INCREMENTAL_COMPOSITION": 60.0,
+    "KNOWN_TEXTBOOK_UNWIRED": 36.0,
+    "RESTATED_PRIOR_ART": 0.0,
+}
+
+NOVELTY_BONUS_MAX: dict[str, float] = {
+    "substantiated_ablation_bonus": 10.0,
+    "honest_textbook_citation_bonus": 10.0,
+}
+
+NOVELTY_PENALTY_MAX: dict[str, float] = {
+    "rebranding_penalty": 35.0,
+    "pseudo_neuro_penalty": 25.0,
+    "era_hype_penalty": 20.0,
+}
+
+NOVELTY_HYPE_CEILING_PER_1K = 25.0
+
+
+def compute_novelty_index(
+    *,
+    tier_counts: dict[str, int],
+    rebranding_rate_pct: float,
+    pseudo_neuro_rate_pct: float,
+    hype_inflation_per_1k: float,
+    honest_citation_rate_pct: float,
+    substantiated_rate_pct: float,
+) -> dict[str, Any]:
+    """Compute the transparent 0-100 Agent Novelty Index (higher = better).
+
+    Formula (all terms preserved verbatim in `components`):
+      base_originality (0-80)
+        = (80*N_frontier + 60*N_incremental + 36*N_known + 0*N_restated) / N_total
+      + substantiated_ablation_bonus (0-10)
+        = 10 * (substantiated_rate_pct / 100)
+      + honest_textbook_citation_bonus (0-10)
+        = 10 * (honest_citation_rate_pct / 100)
+      - rebranding_penalty (0-35)
+        = 35 * (rebranding_rate_pct / 100)
+      - pseudo_neuro_penalty (0-25)
+        = 25 * (pseudo_neuro_rate_pct / 100)
+      - era_hype_penalty (0-20)
+        = 20 * min(1.0, hype_inflation_per_1k / 25.0)
+      clamped onto [0.0, 100.0].
+    """
+    clean_tiers = {t: max(0, int(tier_counts.get(t, 0))) for t in NOVELTY_TIER_ORDER}
+    n_total = sum(clean_tiers.values())
+
+    rebrand_pct = clamp100(_safe_float(rebranding_rate_pct, 0.0))
+    neuro_pct = clamp100(_safe_float(pseudo_neuro_rate_pct, 0.0))
+    hype_1k = max(0.0, _safe_float(hype_inflation_per_1k, 0.0))
+    cite_pct = clamp100(_safe_float(honest_citation_rate_pct, 0.0))
+    subst_pct = clamp100(_safe_float(substantiated_rate_pct, 0.0))
+
+    if n_total <= 0:
+        base_orig = 0.0
+        subst_bonus = 0.0
+        cite_bonus = 0.0
+        rebrand_pen = 0.0
+        neuro_pen = 0.0
+        hype_pen = 0.0
+        raw_score = 0.0
+        clamped = 0.0
+    else:
+        base_orig = sum(
+            clean_tiers[t] * NOVELTY_TIER_BASE_POINTS[t] for t in NOVELTY_TIER_ORDER
+        ) / float(n_total)
+        subst_bonus = NOVELTY_BONUS_MAX["substantiated_ablation_bonus"] * (subst_pct / 100.0)
+        cite_bonus = NOVELTY_BONUS_MAX["honest_textbook_citation_bonus"] * (cite_pct / 100.0)
+        rebrand_pen = NOVELTY_PENALTY_MAX["rebranding_penalty"] * (rebrand_pct / 100.0)
+        neuro_pen = NOVELTY_PENALTY_MAX["pseudo_neuro_penalty"] * (neuro_pct / 100.0)
+        hype_pen = NOVELTY_PENALTY_MAX["era_hype_penalty"] * min(1.0, hype_1k / NOVELTY_HYPE_CEILING_PER_1K)
+        raw_score = base_orig + subst_bonus + cite_bonus - rebrand_pen - neuro_pen - hype_pen
+        clamped = clamp100(raw_score)
+
+    return {
+        "schema": NOVELTY_INDEX_SCHEMA_VERSION,
+        "scale": "0-100 (higher = better)",
+        "n_items": n_total,
+        "novelty_index": round(clamped, 2),
+        "raw_unclamped_score": round(raw_score, 2),
+        "rebranding_rate_pct": round(rebrand_pct, 2),
+        "pseudo_neuro_rate_pct": round(neuro_pct, 2),
+        "hype_inflation_per_1k": round(hype_1k, 2),
+        "honest_citation_rate_pct": round(cite_pct, 2),
+        "substantiated_rate_pct": round(subst_pct, 2),
+        "tier_counts": clean_tiers,
+        "components": {
+            "base_originality_0_80": round(base_orig, 2),
+            "substantiated_ablation_bonus_0_10": round(subst_bonus, 2),
+            "honest_textbook_citation_bonus_0_10": round(cite_bonus, 2),
+            "rebranding_penalty_0_35": round(-rebrand_pen, 2),
+            "pseudo_neuro_penalty_0_25": round(-neuro_pen, 2),
+            "era_hype_penalty_0_20": round(-hype_pen, 2),
+        },
+        "formula_specification": {
+            "tier_base_points": dict(NOVELTY_TIER_BASE_POINTS),
+            "bonus_max": dict(NOVELTY_BONUS_MAX),
+            "penalty_max": dict(NOVELTY_PENALTY_MAX),
+            "hype_ceiling_per_1k_words": NOVELTY_HYPE_CEILING_PER_1K,
+        },
+    }

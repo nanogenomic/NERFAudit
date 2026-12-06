@@ -861,6 +861,32 @@ def cmd_novelty_gate(args: argparse.Namespace) -> int:
             judge=args.judge,
             out=args.out,
             as_json=bool(args.json),
+            lit_search=bool(args.lit_search),
+        )
+    )
+
+
+def cmd_novelty_index(args: argparse.Namespace) -> int:
+    from .selfaudit.novelty_index import run_novelty_index_cli
+
+    return int(
+        run_novelty_index_cli(
+            input_paths=args.input,
+            transcript_paths=args.transcripts,
+            code_paths=args.paths,
+            ablation_receipt=args.ablation_receipt,
+            agent=args.agent,
+            model=args.model,
+            group_by_dir=bool(args.group_by_dir),
+            lit_search=bool(args.lit_search),
+            lit_timeout_s=float(args.lit_timeout),
+            judge=args.judge,
+            lofo=not bool(args.no_lofo),
+            chart=args.chart,
+            out=args.out,
+            as_json=bool(args.json),
+            fail_below=args.fail_below,
+            fail_on_rebrand=bool(args.fail_on_rebrand),
         )
     )
 
@@ -1202,7 +1228,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p28 = sub.add_parser(
         "novelty-gate",
-        help="Anti-Rebranding Novelty Gate (textbook lineage, AST code-vs-prose checks, ablation receipt, optional local judge)",
+        help="Anti-Rebranding Novelty Gate (75+ textbook primitives, pseudo-neuro & era-hype checks, AST audit, ablation receipt, optional lit-search & local judge)",
     )
     p28.add_argument("--file", required=True, help="Path to Python module or markdown/text file to audit")
     p28.add_argument("--ablation-receipt", default=None, help="Path to JSON receipt proving non-zero delta over stripped baseline")
@@ -1212,9 +1238,41 @@ def main(argv: list[str] | None = None) -> int:
         choices=("none", "local", "qwen4", "flashnext", "dual_local"),
         help="Optional OpenAI-compatible local LLM judge backend (default: none)",
     )
+    p28.add_argument(
+        "--lit-search",
+        action="store_true",
+        help="Enable optional 2-hop open literature check via arXiv, Europe PMC, and Wikipedia (default: OFF)",
+    )
     p28.add_argument("--out", default=None, help="Write structured JSON report to this path")
     p28.add_argument("--json", action="store_true", help="Print JSON to stdout instead of human-readable table")
     p28.set_defaults(func=cmd_novelty_gate)
+
+    p29 = sub.add_parser(
+        "novelty-index",
+        help="Agent Novelty Index (0-100) & Prior-Art Anti-Rebranding Auditor across JSONL claims, multi-harness transcripts, or code/doc paths",
+    )
+    p29.add_argument("--input", nargs="+", default=[], help="Concepts/claims JSONL or JSON file(s)")
+    p29.add_argument("--transcripts", nargs="+", default=[], help="Agent transcript JSONL/JSON/DB or NERFAudit turns.jsonl(.gz) file(s)/dir(s)")
+    p29.add_argument("--paths", nargs="+", default=[], help="Python modules or markdown/text design doc file(s)/dir(s)")
+    p29.add_argument("--ablation-receipt", default=None, help="Optional ablation receipt JSON path for --paths mode")
+    p29.add_argument("--agent", default="repo", help="Agent/harness label for --paths mode (default: repo)")
+    p29.add_argument("--model", default="codebase", help="Model label for --paths mode (default: codebase)")
+    p29.add_argument("--group-by-dir", action="store_true", help="Group --paths items by parent directory name")
+    p29.add_argument("--lit-search", action="store_true", help="Enable optional 2-hop open literature check via arXiv, Europe PMC, and Wikipedia (default: OFF)")
+    p29.add_argument("--lit-timeout", type=float, default=5.0, help="Per-API timeout in seconds when --lit-search is enabled")
+    p29.add_argument(
+        "--judge",
+        default="none",
+        choices=("none", "local", "qwen4", "flashnext", "dual_local"),
+        help="Optional OpenAI-compatible local LLM judge backend with Leave-Own-Family-Out (LOFO) support (default: none)",
+    )
+    p29.add_argument("--no-lofo", action="store_true", help="Disable Leave-Own-Family-Out (LOFO) self-family exclusion when judging")
+    p29.add_argument("--chart", default=None, help="Optional output path for crisp 220-DPI dark 2-panel PNG chart")
+    p29.add_argument("--out", default=None, help="Write structured JSON scorecard to this path")
+    p29.add_argument("--json", action="store_true", help="Print JSON scorecard to stdout instead of human-readable table")
+    p29.add_argument("--fail-below", type=float, default=None, help="CI gate: return exit code 2 if overall novelty_index < threshold")
+    p29.add_argument("--fail-on-rebrand", action="store_true", help="CI gate: return exit code 2 if any item is classified as RESTATED_PRIOR_ART")
+    p29.set_defaults(func=cmd_novelty_index)
 
     args = ap.parse_args(argv)
     return int(args.func(args))
