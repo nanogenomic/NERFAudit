@@ -410,6 +410,12 @@ async function runTests() {
   const liveJson = await rLive.json();
   assert.equal(liveJson.direct_submissions_count, 1);
   assert.equal(liveJson.direct_by_identity_level.ID_3_DUAL_VERIFIED, 1);
+  assert.ok(
+    liveJson.direct_submissions[0].summary &&
+      liveJson.direct_submissions[0].summary.arm_metrics &&
+      Object.keys(liveJson.direct_submissions[0].summary.arm_metrics).length >= 1,
+    "Expected live submission summary to include arm_metrics for dynamic chart aggregation"
+  );
 
   console.log("ALL_WORKER_TESTS_PASSED");
 }

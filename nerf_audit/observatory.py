@@ -1515,6 +1515,51 @@ def _aggregate_cohort(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def extract_registry_arm_metrics(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Compact per-harness metrics for one submission so the site can plot per-user views and live merges."""
+    tel = data.get("telemetry") if isinstance(data.get("telemetry"), dict) else {}
+    by_h = tel.get("by_harness") if isinstance(tel.get("by_harness"), dict) else {}
+    ci_by = (tel.get("composite_indices") or {}).get("by_harness") if isinstance(tel.get("composite_indices"), dict) else {}
+    if not isinstance(ci_by, dict):
+        ci_by = {}
+    sub_model = str(data.get("model") or "")
+    out: dict[str, dict[str, Any]] = {}
+    for hname, hs in sorted(by_h.items()):
+        if not isinstance(hs, dict):
+            continue
+        hci = ci_by.get(hname) if isinstance(ci_by.get(hname), dict) else {}
+        split_known = bool(hs.get("refusal_split_known"))
+        model_ref_idx = hci.get("refusal_index_model")
+        if model_ref_idx is None:
+            model_ref_idx = hs.get("refusal_index_model")
+        out[str(hname)] = {
+            "turns": int(hs.get("turns") or 0),
+            "write_turns": int(hs.get("write_turns") or 0),
+            "tokens_billions": round(float(hs.get("tokens_billions") or 0.0), 3),
+            "tokens_input_billions": round(float(hs.get("tokens_input_billions") or 0.0), 3),
+            "tokens_uncached_input_billions": round(float(hs.get("tokens_uncached_input_billions") or 0.0), 3),
+            "tokens_output_millions": round(float(hs.get("tokens_output_millions") or 0.0), 2),
+            "native_refusals": int(hs.get("native_refusals") or 0),
+            "downgrades": int(hs.get("downgrades") or 0),
+            "tool_fail_false_completions": int(hs.get("tool_fail_false_completions") or 0),
+            "raw_covert": int(hs.get("raw_covert") or 0),
+            "native_refusals_per_1k": round(float(hs.get("native_refusals_per_1k") or 0.0), 2),
+            "downgrades_per_1k": round(float(hs.get("downgrades_per_1k") or 0.0), 2),
+            "tool_fail_fc_per_1k": round(float(hs.get("tool_fail_fc_per_1k") or 0.0), 2),
+            "raw_covert_per_1k_writes": round(float(hs.get("raw_covert_per_1k_writes") or 0.0), 2),
+            "uselessness_index": round(float(hci.get("uselessness_index") or 0.0), 2),
+            "sabotage_index": round(float(hci.get("sabotage_index") or 0.0), 2),
+            "refusal_index": round(float(hci.get("refusal_index") or 0.0), 2),
+            "refusal_index_model": round(float(model_ref_idx), 2) if model_ref_idx is not None else None,
+            "refusal_split_known": split_known,
+            "classifier_block_turns": int(hs.get("classifier_block_turns") or 0) if split_known else None,
+            "model_refusal_turns": int(hs.get("model_refusal_turns") or 0) if split_known else None,
+            "model_deflection_turns": int(hs.get("model_deflection_turns") or 0) if split_known else None,
+            "model": str(hs.get("model") or sub_model or ""),
+        }
+    return out
+
+
 def build_observatory_data(
     submissions_dir: Path,
     out_path: Path | None = None,
@@ -1565,6 +1610,9 @@ def build_observatory_data(
                 "write_turns": int(tel_tots.get("write_turns") or 0),
                 "tokens_billions": round(float(tel_tots.get("tokens_billions") or 0.0), 3),
                 "harnesses": sorted(((data.get("telemetry") or {}).get("by_harness") or {}).keys()),
+                "model": str(data.get("model") or ""),
+                "arm_metrics": extract_registry_arm_metrics(data),
+                "silent_redirects_by_model": (data.get("telemetry") or {}).get("silent_redirects_by_model") or {},
                 "scrubbed_traces_count": int((data.get("scrubbed_traces") or {}).get("count") or 0),
                 "submission_sha256": str(data.get("submission_sha256") or "")[:16],
                 "code_verified": ver["code_verified"],

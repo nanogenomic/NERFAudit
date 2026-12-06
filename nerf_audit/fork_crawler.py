@@ -50,6 +50,7 @@ from .observatory import (
     OBSERVATORY_SCHEMA,
     WORK_DOMAIN_LABELS,
     _aggregate_cohort,
+    extract_registry_arm_metrics,
     load_official_manifest,
     verify_submission,
 )
@@ -1061,6 +1062,8 @@ def crawl_github_forks(
             "tokens_billions": round(float(tel_tots.get("tokens_billions") or 0.0), 3),
             "harnesses": sorted(((data.get("telemetry") or {}).get("by_harness") or {}).keys()),
             "model": data.get("model") or "",
+            "arm_metrics": extract_registry_arm_metrics(data),
+            "silent_redirects_by_model": (data.get("telemetry") or {}).get("silent_redirects_by_model") or {},
             "refusal_split": data.get("refusal_split") if isinstance(data.get("refusal_split"), dict) else None,
             "coverage_badge": (data.get("coverage") or {}).get("badge") if isinstance(data.get("coverage"), dict) else None,
             "partial_disclosure": bool((data.get("coverage") or {}).get("partial_disclosure")) if isinstance(data.get("coverage"), dict) else None,

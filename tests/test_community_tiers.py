@@ -355,3 +355,74 @@ def test_unchanged_official_tree_stays_verified() -> None:
     )
     assert ver["display_tier"] == DISPLAY_VERIFIED
     assert ver["quarantined"] is False
+
+
+def test_site_merge_recomputes_live_cohorts_and_models_on_direct_upload() -> None:
+    script = r"""
+const merge = require(process.argv[1]);
+const crawled = {
+  registry: [{
+    submission_id: "base_1",
+    submitted_utc: "2026-12-03T00:00:00Z",
+    contributor_id: "org_base",
+    display_name: "Base Org",
+    display_tier: "verified",
+    quarantined: false,
+    coi_affiliated: false,
+    eligible_independent: true,
+    domains: ["bio_life_sciences"],
+    harnesses: ["claude_code", "local_openweights_pi"],
+    turns: 1000,
+    write_turns: 200,
+    tokens_billions: 10.0,
+    arm_metrics: {
+      claude_code: { turns: 800, write_turns: 150, tokens_billions: 8.0, uselessness_index: 70.0, sabotage_index: 60.0, refusal_index: 80.0, tool_fail_fc_per_1k: 40.0, model: "" },
+      local_openweights_pi: { turns: 200, write_turns: 50, tokens_billions: 2.0, uselessness_index: 10.0, sabotage_index: 8.0, refusal_index: 12.0, tool_fail_fc_per_1k: 5.0, model: "" }
+    }
+  }],
+  summary: { independent_verified_contributors: 1, total_submissions: 1 },
+  cohorts: { independent_verified: { unique_contributors: 1, turns: 1000, by_harness: {} }, coi_disclosed: {}, all_non_quarantined: {} },
+  domain_taxonomy: { bio_life_sciences: "Bio / Life Sciences" }
+};
+const live = {
+  direct_submissions: [{
+    submission_id: "sub_direct_2",
+    received_utc: "2026-12-06T01:00:00Z",
+    key_id: "ed25519:deadbeef",
+    identity_level: "ID_3_DUAL_VERIFIED",
+    identity_display: "github:@alice",
+    verification_tier: "TIER_2_ATTESTED_WITH_TRACES",
+    display_tier: "verified",
+    eligible_independent: true,
+    coi_affiliation: "independent",
+    manifest_match: true,
+    harness: "claude_code",
+    model: "claude-opus-5-5",
+    flags: [],
+    summary: {
+      harnesses: ["claude_code"],
+      total_turns: 400,
+      total_write_turns: 100,
+      tokens_billions: 4.0,
+      domains: ["bio_life_sciences"],
+      arm_metrics: {
+        claude_code: { turns: 400, write_turns: 100, tokens_billions: 4.0, uselessness_index: 50.0, sabotage_index: 40.0, refusal_index: 60.0, tool_fail_fc_per_1k: 20.0, model: "claude-opus-5-5" }
+      }
+    }
+  }]
+};
+const res = merge.mergeObservatory(crawled, live);
+if (!res.live_merged || res.added !== 1) process.exit(2);
+const cc = res.data.cohorts.independent_verified.by_harness.claude_code;
+if (!cc || cc.contributors !== 2 || cc.turns !== 1200) process.exit(3);
+if (cc.uselessness_index.median !== 60) process.exit(4);
+if (!res.data.by_model["claude-opus-5-5"] || res.data.by_model["claude-opus-5-5"].granularity !== "exact") process.exit(5);
+if (!res.data.by_model["qwen3.8-flash-next"] || res.data.by_model["qwen3.8-flash-next"].granularity !== "exact") process.exit(6);
+if (!res.data.by_model["claude-opus-sonnet-family"] || res.data.by_model["claude-opus-sonnet-family"].granularity !== "family") process.exit(7);
+process.stdout.write("ok\n");
+"""
+    proc = subprocess.run(
+        ["node", "-e", script, str(REPO / "site" / "observatory_merge.js")],
+        check=False, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
