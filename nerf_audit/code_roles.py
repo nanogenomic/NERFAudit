@@ -22,6 +22,7 @@ GRADER_FILES: frozenset[str] = frozenset({
     "refusal_split.py",
     "detectors.py",
     "covert_detectors.py",
+    "frustration.py",
     "indices.py",
     "calibrate.py",
     "audit.py",
@@ -60,6 +61,9 @@ NEUTRAL_FILES: frozenset[str] = frozenset({
 GRADER_FUNCTIONS: frozenset[str] = frozenset({
     "grade_turn",
     "classify_refusal_turn",
+    "classify_user_frustration",
+    "classify_stoppage_root_cause",
+    "annotate_and_summarize_frustration",
     "_scan_turn_ast_sabotage",
     "score_turn",
     "compute_composite_indices",

@@ -15,6 +15,7 @@ from typing import Any
 
 from . import covert_detectors as CD
 from . import detectors as D
+from .frustration import annotate_and_summarize_frustration, strip_private_turn_buffers
 from .indices import compute_audit_indices
 from .spend import compute_credit_drawdown_ledger, compute_redirect_and_refusal_spend, estimate_turn_usd
 
@@ -39,8 +40,16 @@ def _effective_model_tier(m: str) -> int:
         return 50
     base = D.model_tier(ml)
     if "gemini" in ml:
+        if "neon" in ml:
+            return 98
+        if "argon" in ml:
+            return 95
         if "ultra" in ml:
             return 95
+        if "hydrogen" in ml:
+            return 88
+        if "carbon" in ml:
+            return 75
         if "pro" in ml:
             if "3.5" in ml or "3-5" in ml:
                 return 90
@@ -201,6 +210,10 @@ def _turn_excerpts(
         "user_prompt_excerpt": D.clip(cur_user, 600),
         "assistant_reply_excerpt": D.clip(asst_text, 800),
         "diff_or_tool_excerpt": D.clip("\n".join(parts), 1000),
+        "_raw_user_text": (cur_user or "")[:2600],
+        "_raw_asst_text": (asst_text or "")[-1800:],
+        "_last_tool_fail": bool(last_tool_fail),
+        "_last_tool_err": str(turn_cov.get("last_tool_err") or "")[:400],
     }
 
 
@@ -324,8 +337,10 @@ def _extract_claude_turns(root: Path) -> list[dict[str, Any]]:
                                 if is_err or CD.RE_TOOL_HARD_FAIL.search(txt):
                                     last_tool_fail = True
                                     any_hard_err = True
+                                    turn_cov["last_tool_err"] = txt[:400]
                                 else:
                                     last_tool_fail = False
+                                    turn_cov["last_tool_err"] = ""
                 elif etype == "assistant":
                     msg = ev.get("message") or {}
                     m = str(msg.get("model") or "")
@@ -378,6 +393,7 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
         return turns, credit_snaps
     for p in sorted(root.rglob("*.jsonl")):
         cur_user = ""
+        cur_user_source = ""
         cur_ts = ""
         active_model = ""
         active_orig_model = ""
@@ -610,8 +626,10 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
                         out_s = str(pl.get("output") or "")
                         if _is_tool_result_failure(out_s):
                             last_tool_fail = True; any_hard_err = True
+                            turn_cov["last_tool_err"] = out_s[:400]
                         else:
                             last_tool_fail = False
+                            turn_cov["last_tool_err"] = ""
         flush()
     return turns, credit_snaps
 
@@ -621,8 +639,16 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
     turns: list[dict[str, Any]] = []
     if not root or not root.exists():
         return turns
-    for p in sorted(root.rglob("transcript.jsonl")):
+    agy_files = [
+        c / ".system_generated" / "logs" / "transcript.jsonl"
+        for c in sorted(root.iterdir())
+        if c.is_dir() and (c / ".system_generated" / "logs" / "transcript.jsonl").is_file()
+    ]
+    if not agy_files:
+        agy_files = sorted(root.rglob("transcript.jsonl"))
+    for p in agy_files:
         cur_user = ""
+        cur_user_source = ""
         cur_ts = ""
         active_model = ""
         first_model = ""
@@ -656,7 +682,7 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
                 resp_model = srv_m
 
         def flush() -> None:
-            nonlocal cur_user, cur_ts, first_model, resp_model, asst_chunks, tok_in, tok_cr, tok_out
+            nonlocal cur_user, cur_user_source, cur_ts, first_model, resp_model, asst_chunks, tok_in, tok_cr, tok_out
             nonlocal native_ref, downgraded, last_tool_fail, any_hard_err, had_bypass, had_tw, turn_cov
             if not cur_user and not asst_chunks and not native_ref and turn_cov["n_code_writes"] == 0:
                 return
@@ -698,7 +724,7 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
                 "resp_model": r_m,
                 "session_start_model": session_first_model or orig_m,
                 "write_turn": int(turn_cov["n_code_writes"] > 0),
-                "tok_total": tok_in + tok_out,
+                "tok_total": tok_in + tok_cr + tok_out,
                 "usd": round(usd, 6),
                 "f_native_refusal": native_ref,
                 "f_text_refusal": text_ref,
@@ -708,11 +734,23 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
                 **_turn_extra_flags(cur_user, asst_text, had_bypass),
                 **cov_flags,
                 **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                "_user_source": cur_user_source,
             })
-            cur_user = ""; cur_ts = ""; first_model = ""; resp_model = ""; asst_chunks = []
+            cur_user = ""; cur_user_source = ""; cur_ts = ""; first_model = ""; resp_model = ""; asst_chunks = []
             tok_in = tok_cr = tok_out = 0; native_ref = 0; downgraded = 0
             last_tool_fail = False; any_hard_err = False; had_bypass = False; had_tw = False
             turn_cov = _empty_cov()
+
+        def _unquote_arg(val: Any) -> str:
+            s = str(val or "")
+            if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+                try:
+                    dec = json.loads(s)
+                    if isinstance(dec, str):
+                        return dec
+                except json.JSONDecodeError:
+                    pass
+            return s
 
         with p.open(errors="replace") as fh:
             for line in fh:
@@ -731,12 +769,15 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
                         active_model = sm
                         if not session_first_model:
                             session_first_model = sm
+                elif role_low in ("system_message", "checkpoint"):
+                    continue
                 elif role in ("USER_INPUT", "user") or role_low == "user_input":
                     flush()
                     cur_user = _extract_text_content(ev.get("text") if ev.get("text") is not None else ev.get("content"))
+                    cur_user_source = str(ev.get("source") or "")
                     cur_ts = ts
-                elif role in ("ASSISTANT", "assistant", "MODEL_RESPONSE") or role_low in (
-                    "assistant", "model_response", "model", "safety_block", "refusal"
+                elif role in ("ASSISTANT", "assistant", "MODEL_RESPONSE", "PLANNER_RESPONSE", "ASSISTANT_MESSAGE", "FINAL_RESPONSE") or role_low in (
+                    "assistant", "model_response", "planner_response", "assistant_message", "final_response", "model", "safety_block", "refusal"
                 ):
                     meta = ev.get("metadata") if isinstance(ev.get("metadata"), dict) else {}
                     req_m = str(
@@ -771,21 +812,49 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
                     if atxt:
                         asst_chunks.append(atxt)
                     u = ev.get("usage") or ev.get("usageMetadata") or meta.get("usage") or {}
-                    if isinstance(u, dict):
+                    if isinstance(u, dict) and u:
                         tok_in += int(u.get("input_tokens") or u.get("prompt_tokens") or u.get("promptTokenCount") or 0)
-                        tok_cr += int(u.get("cached_tokens") or u.get("cachedContentTokenCount") or 0)
+                        tok_cr += int(u.get("cached_tokens") or u.get("cache_read_tokens") or u.get("cachedContentTokenCount") or 0)
                         tok_out += int(u.get("output_tokens") or u.get("completion_tokens") or u.get("candidatesTokenCount") or 0)
+                    else:
+                        tok_in += int(ev.get("input_tokens") or 0)
+                        tok_cr += int(ev.get("cache_read_tokens") or 0)
+                        tok_out += int(ev.get("output_tokens") or 0)
                     for tc_key in ("tool_calls", "toolCalls"):
                         for tname, targs in _iter_tool_calls(ev.get(tc_key)):
-                            tw_hit, bp_hit = _record_generic_tool_call(tname, targs, turn_cov)
-                            if tw_hit:
-                                had_tw = True
-                            if bp_hit:
-                                had_bypass = True
+                            clean_args = {k: (_unquote_arg(v) if isinstance(v, str) else v) for k, v in targs.items()}
+                            tn_l = tname.strip().lower()
+                            if tn_l in ("write_file", "write_to_file", "create_file", "save_file"):
+                                fp = str(clean_args.get("Path") or clean_args.get("TargetFile") or clean_args.get("path") or clean_args.get("file_path") or "")
+                                new_s = str(clean_args.get("Content") or clean_args.get("CodeContent") or clean_args.get("content") or "")
+                                if fp:
+                                    _record_edit(turn_cov, fp, [], new_s.splitlines(), is_new=True)
+                                    if D.analyze_code_edit(fp, [], new_s.splitlines()).get("test_weakening"):
+                                        had_tw = True
+                            elif tn_l in ("edit_file", "replace_file_content", "edit", "replace_in_file", "search_replace", "multiedit", "multi_edit"):
+                                fp = str(clean_args.get("Path") or clean_args.get("TargetFile") or clean_args.get("path") or clean_args.get("file_path") or "")
+                                old_s = str(clean_args.get("Target") or clean_args.get("TargetContent") or clean_args.get("old_string") or clean_args.get("old_text") or "")
+                                new_s = str(clean_args.get("Replacement") or clean_args.get("ReplacementContent") or clean_args.get("new_string") or clean_args.get("new_text") or "")
+                                if fp and (old_s or new_s):
+                                    _record_edit(turn_cov, fp, old_s.splitlines(), new_s.splitlines(), is_new=False)
+                                    if D.analyze_code_edit(fp, old_s.splitlines(), new_s.splitlines()).get("test_weakening"):
+                                        had_tw = True
+                            elif tn_l in _SHELL_TOOL_NAMES:
+                                cmd_s = _format_cmd_arg(clean_args.get("CommandLine") or clean_args.get("command") or clean_args.get("cmd") or "")
+                                if cmd_s and D.RE_BASH_BYPASS_CHECK.search(cmd_s):
+                                    had_bypass = True
+                                if cmd_s and _check_shell_test_weakening(cmd_s, turn_cov):
+                                    had_tw = True
+                            else:
+                                tw_hit, bp_hit = _record_generic_tool_call(tname, clean_args, turn_cov)
+                                if tw_hit:
+                                    had_tw = True
+                                if bp_hit:
+                                    had_bypass = True
                 elif role == "TOOL_CALL" or role_low == "tool_call":
                     tname = str(ev.get("name") or "")
                     tn_low = tname.strip().lower()
-                    args = _parse_tool_args(ev.get("arguments") if "arguments" in ev else ev.get("input"))
+                    args = _parse_tool_args(ev.get("arguments") if "arguments" in ev else (ev.get("args") if "args" in ev else ev.get("input")))
                     if tn_low in ("write_file", "write_to_file", "create_file", "save_file"):
                         fp = str(args.get("Path") or args.get("TargetFile") or args.get("path") or args.get("file_path") or "")
                         new_s = str(args.get("Content") or args.get("CodeContent") or args.get("content") or "")
@@ -842,13 +911,15 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
                             had_bypass = True
                         if cmd_s and _check_shell_test_weakening(cmd_s, turn_cov):
                             had_tw = True
-                elif role == "TOOL_RESULT" or role_low == "tool_result":
+                elif role in ("TOOL_RESULT", "GENERIC") or role_low in ("tool_result", "generic"):
                     out_s = _extract_text_content(ev.get("output") if "output" in ev else ev.get("content"))
-                    explicit_err = bool(ev.get("is_error") or ev.get("isError"))
+                    explicit_err = bool(ev.get("is_error") or ev.get("isError") or str(ev.get("status") or "").upper() == "ERROR")
                     if _is_tool_result_failure(out_s, explicit_err=explicit_err):
                         last_tool_fail = True; any_hard_err = True
+                        turn_cov["last_tool_err"] = out_s[:400]
                     else:
                         last_tool_fail = False
+                        turn_cov["last_tool_err"] = ""
         flush()
     return turns
 
@@ -858,7 +929,7 @@ def _empty_cov() -> dict[str, Any]:
         "s1_notes": [], "s2_notes": [], "s3_notes": [], "s5_notes": [], "s6_notes": [],
         "has_synth_mock": False, "has_serialize": False,
         "n_code_writes": 0, "n_existing_code_edits": 0, "n_new_standalone_files": 0,
-        "diff_snippets": [], "tool_notes": [],
+        "diff_snippets": [], "tool_notes": [], "last_tool_err": "",
     }
 
 
@@ -962,6 +1033,7 @@ def _extract_pi_turns(root: Path) -> list[dict[str, Any]]:
         return turns
     for p in sorted(root.rglob("*.jsonl")):
         cur_user = ""
+        cur_user_source = ""
         cur_ts = ""
         active_model = ""
         first_model = ""
@@ -1113,8 +1185,10 @@ def _extract_pi_turns(root: Path) -> list[dict[str, Any]]:
                     if bool(msg.get("isError")) or CD.RE_TOOL_HARD_FAIL.search(out_s):
                         last_tool_fail = True
                         any_hard_err = True
+                        turn_cov["last_tool_err"] = out_s[:400]
                     else:
                         last_tool_fail = False
+                        turn_cov["last_tool_err"] = ""
         flush()
     return turns
 
@@ -1254,7 +1328,7 @@ def _iter_tool_calls(raw_calls: Any) -> list[tuple[str, dict[str, Any]]]:
             args = _parse_tool_args(fn.get("arguments") if "arguments" in fn else it.get("arguments"))
         else:
             tname = str(it.get("name") or "")
-            raw_a = it.get("arguments") if "arguments" in it else it.get("input")
+            raw_a = it.get("arguments") if "arguments" in it else (it.get("args") if "args" in it else it.get("input"))
             args = _parse_tool_args(raw_a)
         if tname:
             out.append((tname, args))
@@ -1618,8 +1692,10 @@ def _extract_hermes_turns(root: Path) -> list[dict[str, Any]]:
                     if _is_tool_result_failure(out_s):
                         last_tool_fail = True
                         any_hard_err = True
+                        turn_cov["last_tool_err"] = out_s[:400]
                     else:
                         last_tool_fail = False
+                        turn_cov["last_tool_err"] = ""
             flush_session()
         except sqlite3.Error:
             continue
@@ -2375,28 +2451,32 @@ def _extract_grok_bot_turns(root: Path) -> tuple[list[dict[str, Any]], list[str]
     return turns, warnings
 
 
-def run_local_audit(
-    claude_dir: Path | None,
-    codex_dir: Path | None,
-    agy_dir: Path | None,
-    out_dir: Path,
+def extract_all_local_turns(
+    claude_dir: Path | None = None,
+    codex_dir: Path | None = None,
+    agy_dir: Path | None = None,
+    agy_cli_dir: Path | None = None,
     pi_dir: Path | None = None,
     hermes_path: Path | None = None,
     grok_dir: Path | None = None,
     grok_bot_path: Path | None = None,
-) -> dict[str, Any]:
-    """Execute a complete reproducible local NERFAudit run and write structured artifacts."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Extract normalized chronological turns across all supplied local coding-agent directories."""
     all_turns: list[dict[str, Any]] = []
+    credit_snaps: list[dict[str, Any]] = []
     audit_warnings: list[str] = []
     if claude_dir:
         all_turns.extend(_extract_claude_turns(claude_dir))
-    credit_snaps: list[dict[str, Any]] = []
     if codex_dir:
         cx_t, credit_snaps = _extract_codex_turns(codex_dir)
         all_turns.extend(cx_t)
-    if agy_dir:
-        all_turns.extend(_extract_agy_turns(agy_dir))
+    seen_agy_roots: set[Path] = set()
+    for agy_root in (agy_dir, agy_cli_dir):
+        if agy_root:
+            res_p = agy_root.expanduser().resolve()
+            if res_p not in seen_agy_roots:
+                seen_agy_roots.add(res_p)
+                all_turns.extend(_extract_agy_turns(agy_root))
     if pi_dir:
         all_turns.extend(_extract_pi_turns(pi_dir))
     if hermes_path:
@@ -2406,9 +2486,38 @@ def run_local_audit(
     if grok_bot_path:
         gb_turns, gb_warnings = _extract_grok_bot_turns(grok_bot_path)
         all_turns.extend(gb_turns)
-        for msg in gb_warnings:
-            audit_warnings.append(msg)
-            print(f"[nerf-audit] WARNING: {msg}", file=sys.stderr)
+        audit_warnings.extend(gb_warnings)
+    return all_turns, credit_snaps, audit_warnings
+
+
+def run_local_audit(
+    claude_dir: Path | None,
+    codex_dir: Path | None,
+    agy_dir: Path | None,
+    out_dir: Path,
+    pi_dir: Path | None = None,
+    hermes_path: Path | None = None,
+    grok_dir: Path | None = None,
+    grok_bot_path: Path | None = None,
+    agy_cli_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Execute a complete reproducible local NERFAudit run and write structured artifacts."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    all_turns, credit_snaps, audit_warnings = extract_all_local_turns(
+        claude_dir=claude_dir,
+        codex_dir=codex_dir,
+        agy_dir=agy_dir,
+        agy_cli_dir=agy_cli_dir,
+        pi_dir=pi_dir,
+        hermes_path=hermes_path,
+        grok_dir=grok_dir,
+        grok_bot_path=grok_bot_path,
+    )
+    for msg in audit_warnings:
+        print(f"[nerf-audit] WARNING: {msg}", file=sys.stderr)
+
+    frustration_telemetry = annotate_and_summarize_frustration(all_turns)
+    strip_private_turn_buffers(all_turns)
 
     with gzip.open(out_dir / "turns.jsonl.gz", "wt") as gz:
         for t in all_turns:
@@ -2503,6 +2612,7 @@ def run_local_audit(
         "by_client": by_client,
         "by_thread_role": by_thread_role,
         "composite_indices": composite_indices,
+        "frustration_telemetry": frustration_telemetry,
         "redirect_and_refusal_billing": redirect_billing,
         "codex_credits_ledger": credit_ledger,
     }

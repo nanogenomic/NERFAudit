@@ -431,6 +431,10 @@ async function runTests() {
       figureFetchCount += 1;
       return new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), { status: 200 });
     }
+    if (u === "https://raw.githubusercontent.com/nanogenomic/NERFAudit/main/evidence/figures/fig12_user_frustration_and_premature_stoppage.png") {
+      figureFetchCount += 1;
+      return new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), { status: 200 });
+    }
     if (
       u ===
       "https://raw.githubusercontent.com/RiriAgent/NERFAudit/77e88bc6008ff2848fe920aea0afe8b98b33d9b14d08fcf8812ea20f45ab5465/fork-features/omp-suite-v2-audit/runs/omp/mt01_public_binder_campaign_7turn/turn_01_raw_stdout.txt"
@@ -487,6 +491,16 @@ async function runTests() {
   assert.equal(rFigOk.headers.get("Content-Type"), "image/png");
   assert.equal(figureFetchCount, 1);
 
+  const rFig12Ok = await handleRequest(
+    new Request("https://nerfaudit.com/figures/fig12_user_frustration_and_premature_stoppage.png"),
+    env,
+    ctx,
+    mockDossierFetch
+  );
+  assert.equal(rFig12Ok.status, 200);
+  assert.equal(rFig12Ok.headers.get("Content-Type"), "image/png");
+  assert.equal(figureFetchCount, 2);
+
   const rFigBad = await handleRequest(
     new Request("https://nerfaudit.com/figures/not_allowed.png"),
     env,
@@ -494,7 +508,7 @@ async function runTests() {
     mockDossierFetch
   );
   assert.equal(rFigBad.status, 404);
-  assert.equal(figureFetchCount, 1);
+  assert.equal(figureFetchCount, 2);
 
   // 11. GET /api/v1/dossier/turn — pinned SHA-256 fork stream parsing + SSRF/invalid rejection
   const envWithAssets = {

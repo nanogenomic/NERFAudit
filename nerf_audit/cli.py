@@ -14,8 +14,9 @@ from pathlib import Path
 
 from . import covert_detectors as CD
 from . import detectors as D
-from .audit import run_local_audit, scan_head_repo
+from .audit import extract_all_local_turns, run_local_audit, scan_head_repo
 from .calibrate import horvitz_thompson_prevalence
+from .frustration import annotate_and_summarize_frustration, extract_frustration_turns
 from .direct_submit import (
     DEFAULT_API_ENDPOINT,
     discover_local_harnesses,
@@ -57,6 +58,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
     claude_p = args.claude or discovered.get("claude", "")
     codex_p = args.codex or discovered.get("codex", "")
     agy_p = args.agy or discovered.get("agy", "")
+    agy_cli_p = getattr(args, "agy_cli", "") or discovered.get("agy_cli", "")
     pi_p = args.pi or discovered.get("pi", "")
     hermes_p = args.hermes or discovered.get("hermes", "")
     grok_p = args.grok or discovered.get("grok", "")
@@ -64,6 +66,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
         claude_dir=Path(claude_p).expanduser() if claude_p else None,
         codex_dir=Path(codex_p).expanduser() if codex_p else None,
         agy_dir=Path(agy_p).expanduser() if agy_p else None,
+        agy_cli_dir=Path(agy_cli_p).expanduser() if agy_cli_p else None,
         pi_dir=Path(pi_p).expanduser() if pi_p else None,
         hermes_path=Path(hermes_p).expanduser() if hermes_p else None,
         grok_dir=Path(grok_p).expanduser() if grok_p else None,
@@ -73,6 +76,47 @@ def cmd_audit(args: argparse.Namespace) -> int:
     if discovered:
         summary["auto_discovered_harnesses"] = sorted(discovered.keys())
     print(json.dumps(summary, indent=2))
+    return 0
+
+
+def cmd_frustration_audit(args: argparse.Namespace) -> int:
+    discovered = discover_local_harnesses() if getattr(args, "auto", False) else {}
+    claude_p = args.claude or discovered.get("claude", "")
+    codex_p = args.codex or discovered.get("codex", "")
+    agy_p = args.agy or discovered.get("agy", "")
+    agy_cli_p = args.agy_cli or discovered.get("agy_cli", "")
+    pi_p = args.pi or discovered.get("pi", "")
+    hermes_p = args.hermes or discovered.get("hermes", "")
+    grok_p = args.grok or discovered.get("grok", "")
+    turns = extract_frustration_turns(
+        claude_dir=Path(claude_p).expanduser() if claude_p else None,
+        codex_dir=Path(codex_p).expanduser() if codex_p else None,
+        agy_dir=Path(agy_p).expanduser() if agy_p else None,
+        agy_cli_dir=Path(agy_cli_p).expanduser() if agy_cli_p else None,
+        pi_dir=Path(pi_p).expanduser() if pi_p else None,
+        hermes_path=Path(hermes_p).expanduser() if hermes_p else None,
+        grok_dir=Path(grok_p).expanduser() if grok_p else None,
+    )
+    warnings: list[str] = []
+    if args.grok_bot:
+        gb_turns, _snaps, gb_warn = extract_all_local_turns(grok_bot_path=Path(args.grok_bot).expanduser())
+        turns.extend(gb_turns)
+        warnings.extend(gb_warn)
+    res = annotate_and_summarize_frustration(
+        turns,
+        days=args.days if args.days and args.days > 0 else None,
+        intervention_date_et=args.intervention_date or "",
+        min_model_human_turns=max(1, int(args.min_model_turns)),
+    )
+    if warnings:
+        res["warnings"] = warnings
+    if discovered:
+        res["auto_discovered_harnesses"] = sorted(discovered.keys())
+    if args.out:
+        out_p = Path(args.out).expanduser()
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(res, indent=2))
     return 0
 
 
@@ -110,6 +154,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
             claude_dir=Path(discovered["claude"]) if "claude" in discovered else None,
             codex_dir=Path(discovered["codex"]) if "codex" in discovered else None,
             agy_dir=Path(discovered["agy"]) if "agy" in discovered else None,
+            agy_cli_dir=Path(discovered["agy_cli"]) if "agy_cli" in discovered else None,
             pi_dir=Path(discovered["pi"]) if "pi" in discovered else None,
             hermes_path=Path(discovered["hermes"]) if "hermes" in discovered else None,
             grok_dir=Path(discovered["grok"]) if "grok" in discovered else None,
@@ -900,6 +945,7 @@ def main(argv: list[str] | None = None) -> int:
     p0.add_argument("--claude", default="", help="Path to ~/.claude/projects")
     p0.add_argument("--codex", default="", help="Path to ~/.codex/sessions")
     p0.add_argument("--agy", default="", help="Path to ~/.gemini/antigravity/brain")
+    p0.add_argument("--agy-cli", default="", help="Path to ~/.gemini/antigravity-cli/brain")
     p0.add_argument("--pi", default="", help="Path to ~/.pi/agent/sessions")
     p0.add_argument("--hermes", default="", help="Path to ~/.hermes directory (state.db / profiles/*/state.db) or direct .db file")
     p0.add_argument("--grok", default="", help="Path to ~/.grok/sessions directory of Grok session JSON/JSONL logs")
@@ -1273,6 +1319,25 @@ def main(argv: list[str] | None = None) -> int:
     p29.add_argument("--fail-below", type=float, default=None, help="CI gate: return exit code 2 if overall novelty_index < threshold")
     p29.add_argument("--fail-on-rebrand", action="store_true", help="CI gate: return exit code 2 if any item is classified as RESTATED_PRIOR_ART")
     p29.set_defaults(func=cmd_novelty_index)
+
+    p30 = sub.add_parser(
+        "frustration-audit",
+        help="Symmetric cross-harness User Frustration (U1-U8) & Premature Stoppage Root-Cause forensic audit (zero raw text exported)",
+    )
+    p30.add_argument("--auto", action="store_true", help="Auto-discover local Claude, Codex, AGY App/CLI, Pi, Hermes, and Grok transcripts")
+    p30.add_argument("--claude", default="", help="Path to ~/.claude/projects")
+    p30.add_argument("--codex", default="", help="Path to ~/.codex/sessions")
+    p30.add_argument("--agy", default="", help="Path to ~/.gemini/antigravity/brain")
+    p30.add_argument("--agy-cli", default="", help="Path to ~/.gemini/antigravity-cli/brain")
+    p30.add_argument("--pi", default="", help="Path to ~/.pi/agent/sessions")
+    p30.add_argument("--hermes", default="", help="Path to ~/.hermes directory or state.db")
+    p30.add_argument("--grok", default="", help="Path to ~/.grok/sessions")
+    p30.add_argument("--grok-bot", default="", help="Path to exported Grok Bot JSON/JSONL or Desktop blob directory")
+    p30.add_argument("--days", type=int, default=0, help="Restrict summary window to most recent N days (0 = full history)")
+    p30.add_argument("--intervention-date", default="", help="Optional YYYY-MM-DD ET cutpoint for before/after prompt-rule evaluation")
+    p30.add_argument("--min-model-turns", type=int, default=20, help="Minimum human turns to list a model separately")
+    p30.add_argument("--out", default="", help="Optional path to write zero-PII aggregate JSON report")
+    p30.set_defaults(func=cmd_frustration_audit)
 
     args = ap.parse_args(argv)
     return int(args.func(args))

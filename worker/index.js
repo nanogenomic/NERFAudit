@@ -33,6 +33,8 @@ const ALLOWED_FIGURES = new Set([
   "fig10_blind_verification_precision_proof.svg",
   "fig11_deepseek_and_abliterated_audit.png",
   "fig11_deepseek_and_abliterated_audit.svg",
+  "fig12_user_frustration_and_premature_stoppage.png",
+  "fig12_user_frustration_and_premature_stoppage.svg",
   "fig_tort1_documentary_ladder_t0_t3.png",
   "fig_tort1_documentary_ladder_t0_t3.svg",
   "fig_tort2_commercial_substitution_and_exposure.png",
@@ -49,6 +51,7 @@ const ROUTES = {
   "/data/live_sandbox.json": { file: "/data/live_sandbox.json", ct: "application/json; charset=utf-8" },
   "/data/suite_v2.json": { file: "/data/suite_v2.json", ct: "application/json; charset=utf-8" },
   "/data/suite_v2_convos.json": { file: "/data/suite_v2_convos.json", ct: "application/json; charset=utf-8" },
+  "/data/frustration_audit.json": { file: "/data/frustration_audit.json", ct: "application/json; charset=utf-8" },
   "/data/dossiers/2026-12_founding_nanogenomic_9arm.json": {
     file: "/data/dossiers/2026-12_founding_nanogenomic_9arm.json",
     ct: "application/json; charset=utf-8",
@@ -56,10 +59,12 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "ea88e3c63e4c38ba34e17c4737323cdd9b60b4a9cd45af8baad548a69359ab54";
+  "34140e6951cbc3664a8ed009bed50748ec1b670bbc01648e792e824a0c7e9f70";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
+  // Agent Novelty Index + prior-art anti-rebranding release tree
+  "ea88e3c63e4c38ba34e17c4737323cdd9b60b4a9cd45af8baad548a69359ab54",
   // Anti-rebranding novelty-gate initial release tree
   "80cebc2899932ee4be93ab0675e2ffe885ceba8358525637c1f58e2804b6c316",
   // Observatory explorer + contributor dossier release tree

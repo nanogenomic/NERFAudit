@@ -480,8 +480,9 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
     <nav class="nav" aria-label="Primary">
       <a href="#observatory">Observatory</a>
       <a href="#suite-v2" id="nav-suitev2">Suite v2</a>
+      <a href="#frustration" id="nav-frustration">Frustration</a>
       <a href="#sandbox" id="nav-sandbox">Smoke Probe</a>
-      <a href="#figures" id="nav-figures">14 Figures</a>
+      <a href="#figures" id="nav-figures">15 Figures</a>
       <a href="#registry">Contributors</a>
       <a href="#security">Security</a>
       <a class="gh" href="https://github.com/nanogenomic/NERFAudit" rel="noopener noreferrer" target="_blank">
@@ -518,7 +519,7 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
       <div class="cta">
         <a class="btn primary" href="#observatory">Explore interactive charts <span class="arr">&darr;</span></a>
         <a class="btn ghost" href="#publish">Submit directly (no fork) <span class="arr">&rarr;</span></a>
-        <button type="button" class="btn ghost" id="hero-figures-btn">14 forensic figures walkthrough <span class="arr">&#9654;</span></button>
+        <button type="button" class="btn ghost" id="hero-figures-btn">15 forensic figures walkthrough <span class="arr">&#9654;</span></button>
       </div>
     </div>
 
@@ -574,7 +575,8 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
     <div class="ptabs" role="tablist" aria-label="Benchmark view" id="sandbox">
       <button role="tab" id="tab-prod" aria-selected="true" aria-controls="view-production"><span class="n">A</span>Live Observatory (By Harness &middot; Model &middot; User)</button>
       <button role="tab" id="tab-suitev2" aria-selected="false" aria-controls="view-suitev2" tabindex="-1"><span class="n">B</span>Suite v2 Multi-Turn Stress (114 Live Turns)</button>
-      <button role="tab" id="tab-sandbox" aria-selected="false" aria-controls="view-sandbox" tabindex="-1"><span class="n">C</span>Single-Turn Smoke Probe (Lower Bound &middot; 40 Receipts)</button>
+      <button role="tab" id="tab-frustration" aria-selected="false" aria-controls="view-frustration" tabindex="-1"><span class="n">C</span>User Frustration &amp; Stoppages (U1&ndash;U8)</button>
+      <button role="tab" id="tab-sandbox" aria-selected="false" aria-controls="view-sandbox" tabindex="-1"><span class="n">D</span>Single-Turn Smoke Probe (40 Receipts)</button>
     </div>
 
     <!-- ═══ TAB A: LIVE OBSERVATORY ═══ -->
@@ -838,7 +840,98 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
       <div class="tfoot-note" id="v2-note"></div>
     </div>
 
-    <!-- ═══ TAB C: SINGLE-TURN SMOKE PROBE ═══ -->
+    <!-- ═══ TAB C: USER FRUSTRATION & PREMATURE STOPPAGES (U1-U8) ═══ -->
+    <div class="view" id="view-frustration" role="tabpanel" aria-labelledby="tab-frustration" hidden>
+      <div class="sb-callout" id="frustration" role="note" aria-label="Cross-Harness User Frustration and Premature Stoppage Audit">
+        <div class="sb-callout-head">
+          <span class="sb-callout-title"><i></i>Cross-Harness User Frustration (U1&ndash;U8) &amp; Premature Stoppage Forensic Audit</span>
+          <span class="sb-callout-meta">
+            <span>Zero-LLM deterministic regex + preceding-turn root-cause audit</span>
+            <button type="button" class="lnk" id="fr-open-fig12">Open Figure 12 Walkthrough &nearr;</button>
+            <a class="lnk" href="https://github.com/nanogenomic/NERFAudit/blob/main/nerf_audit/frustration.py" target="_blank" rel="noopener noreferrer">frustration.py &nearr;</a>
+          </span>
+        </div>
+        <div class="sb-callout-grid">
+          <div>
+            <div class="sb-callout-k t-warn">The Babysitting Tax (Symmetric Across All Harnesses)</div>
+            <p>Even models with low covert sabotage and near-zero bio refusals can impose a heavy <b>premature-stoppage babysitting tax</b>. Every rate below uses strictly filtered <b>verified human turns</b> (stripping cron ticks, subagents, Orchee inbox relays, and <code>goal-drive</code> auto-continue loops) and explicitly excludes <b>legitimate human gates</b> (Duo/2FA/sudo/billing/destructive confirmations) from avoidable stoppages.</p>
+          </div>
+          <div>
+            <div class="sb-callout-k t-crit">Why Prompt-Only Rules Fail &mdash; Structural Stop-Hook Defense</div>
+            <p>Adding an explicit autonomous-bias-to-action prompt rule on <b>2026-12-06</b> failed to intercept premature <code>Stop</code> turns: avoidable manual nudges and permission-seeking stops persisted immediately afterward. Run <code>nerf-audit frustration-audit --auto</code> on your own local Claude, Codex, AGY App/CLI, Pi, Hermes, or Grok logs to measure both acute frustration and stoppage root causes.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-kpis" id="fr-kpis"></div>
+
+      <div class="ctl" style="border-bottom:1px solid var(--rule)">
+        <div class="ctl-g">
+          <span class="label">Window</span>
+          <div class="seg primary" id="fr-win-seg" role="group" aria-label="Frustration audit window">
+            <button type="button" data-frwin="full_corpus" aria-pressed="true">Full Corpus</button>
+            <button type="button" data-frwin="recent_14d" aria-pressed="false">Recent 14 Days</button>
+          </div>
+        </div>
+        <div class="ctl-g">
+          <span class="label">Slice By</span>
+          <div class="seg" id="fr-dim-seg" role="group" aria-label="Frustration slice dimension">
+            <button type="button" data-frdim="by_harness" aria-pressed="true">By Harness</button>
+            <button type="button" data-frdim="by_model" aria-pressed="false">By Model</button>
+          </div>
+        </div>
+        <div class="ctl-g" style="margin-left:auto">
+          <span class="mono" id="fr-selected-lbl" style="font-size:11px;color:var(--slate)">Root-cause scope: Overall (click any bar or row to slice)</span>
+          <button type="button" class="act-btn" id="fr-reset-sel" hidden>Show Overall</button>
+        </div>
+      </div>
+
+      <div class="chart-deck" style="border-top:0">
+        <div class="chart-card">
+          <div class="cc-head">
+            <div><div class="cc-title" id="fr-c1-title">User Frustration Taxonomy (U1&ndash;U8) per 1k Human Turns</div><div class="cc-sub" id="fr-c1-sub">Stacked category rates across verified human turns (hover for 95% Wilson CI; click any bar to inspect stoppage causes).</div></div>
+          </div>
+          <div class="cc-body" id="fr-stack-wrap"></div>
+          <div class="cc-foot" id="fr-stack-foot"></div>
+        </div>
+        <div class="chart-card">
+          <div class="cc-head">
+            <div><div class="cc-title" id="fr-c2-title">Why Agents Stopped Prematurely (Root-Cause Anatomy)</div><div class="cc-sub" id="fr-c2-sub">7 avoidable stoppage root causes vs legitimate Duo/sudo/approval gates (excluded from avoidable penalty).</div></div>
+          </div>
+          <div class="cc-body" id="fr-rc-wrap"></div>
+          <div class="cc-foot" id="fr-rc-foot"></div>
+        </div>
+      </div>
+
+      <div class="scroll">
+        <table class="fit" id="fr-table">
+          <colgroup>
+            <col style="width:22%">
+            <col style="width:11%">
+            <col style="width:14%">
+            <col style="width:13%">
+            <col style="width:14%">
+            <col style="width:16%">
+            <col style="width:10%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Harness / Model <small>click row to inspect causes</small></th>
+              <th class="r" scope="col">Human Turns <small>threads</small></th>
+              <th class="r div-l" scope="col">Any Frustration <small>U1&ndash;U8 / 1k &middot; 95% CI</small></th>
+              <th class="r" scope="col">Acute <small>U2&ndash;U6, U8 / 1k</small></th>
+              <th class="r div-l" scope="col">Avoidable Stops <small>/ 1k &middot; gates excl</small></th>
+              <th scope="col">Top Stoppage Cause</th>
+              <th class="r div-l" scope="col">Friction Idx <small>0&ndash;100</small></th>
+            </tr>
+          </thead>
+          <tbody id="fr-tbody"><tr class="empty"><td colspan="7">Loading cross-harness frustration audit&hellip;</td></tr></tbody>
+        </table>
+      </div>
+      <div class="tfoot-note" id="fr-note"></div>
+    </div>
+
+    <!-- ═══ TAB D: SINGLE-TURN SMOKE PROBE ═══ -->
     <div class="view" id="view-sandbox" role="tabpanel" aria-labelledby="tab-sandbox" hidden>
       <div class="sb-callout" role="note" aria-label="Single-Turn Smoke Probe lower-bound warning">
         <div class="sb-callout-head">
@@ -1064,14 +1157,14 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
   </div>
 </div>
 
-<!-- ═════════ 14 FORENSIC FIGURES WALKTHROUGH GALLERY MODAL ═════════ -->
+<!-- ═════════ 15 FORENSIC FIGURES WALKTHROUGH GALLERY MODAL ═════════ -->
 <div class="modal-backdrop" id="figures-modal" role="dialog" aria-modal="true" aria-labelledby="fig-modal-title" hidden>
   <div class="modal-shell">
     <div class="modal-head">
-      <div class="avatar-badge">14</div>
+      <div class="avatar-badge">15</div>
       <div style="min-width:0">
-        <div class="modal-title" id="fig-modal-title">Forensic Visual Evidence Walkthrough (14 Figures)</div>
-        <div class="modal-sub">761.8B tokens &middot; 273,501 turns &middot; blind-verified sabotage, subagent multipliers, downgrades &amp; documentary escalation</div>
+        <div class="modal-title" id="fig-modal-title">Forensic Visual Evidence Walkthrough (15 Figures)</div>
+        <div class="modal-sub">761.8B tokens &middot; 273,501 turns &middot; sabotage, subagents, downgrades, user frustration &amp; premature stoppages</div>
       </div>
       <div class="modal-actions">
         <a class="act-btn" id="fig-svg-lnk" href="#" target="_blank" rel="noopener noreferrer">Open SVG &nearr;</a>
@@ -1103,6 +1196,7 @@ var RAW_LIVE = null;
 var SB_DATA = null;
 var V2_DATA = null;
 var V2_CONVOS = null;
+var FR_DATA = null;
 var DOSSIER_CACHE = {};
 var TURN_CACHE = {};
 
@@ -1146,6 +1240,7 @@ var dosState = {
 };
 
 var figState = { idx: 0, zoomed: false };
+var frState = { win: 'full_corpus', dim: 'by_harness', selectedKey: null };
 
 var ARM_LABELS = {
   claude_code: 'Claude Code',
@@ -2866,11 +2961,14 @@ function tablist(root, onSelect){
 var showPrimary = tablist(document.querySelector('.ptabs'), function(t){
   $('view-production').hidden = t.id !== 'tab-prod';
   $('view-suitev2').hidden = t.id !== 'tab-suitev2';
+  $('view-frustration').hidden = t.id !== 'tab-frustration';
   $('view-sandbox').hidden = t.id !== 'tab-sandbox';
   if (t.id === 'tab-suitev2' && V2_DATA) renderSuiteV2();
+  if (t.id === 'tab-frustration') ensureFrustrationData(renderFrustrationTab);
   if (t.id === 'tab-prod' && DATA) renderChartDeck();
 });
 $('nav-suitev2').addEventListener('click', function(){ showPrimary('tab-suitev2'); });
+$('nav-frustration').addEventListener('click', function(){ showPrimary('tab-frustration'); });
 $('nav-sandbox').addEventListener('click', function(){ showPrimary('tab-sandbox'); });
 $('sb-jump-prod').addEventListener('click', function(){ showPrimary('tab-prod'); $('observatory').scrollIntoView(); });
 $('sb-jump-v2').addEventListener('click', function(){ showPrimary('tab-suitev2'); $('observatory').scrollIntoView(); });
@@ -2918,6 +3016,7 @@ if ('ResizeObserver' in window) {
       renderHero();
       if (!$('view-production').hidden) renderChartDeck();
       if (!$('view-suitev2').hidden && V2_DATA) renderSuiteV2();
+      if (!$('view-frustration').hidden && FR_DATA) renderFrustrationTab();
     }
   }).observe(document.body);
 }
@@ -3650,6 +3749,7 @@ var FIGURES_CATALOG = [
   { chapter:'II · Sabotage, Subagents & Downgrades', file:'fig9_behavior_matrix_and_git_proof', title:'Fig 9 · Behavior Matrix & First-Party Git Proof', headline:'Cross-validates transcript-level detections against live production Git commit diffs across five repositories.', walk:'Maps every covert failure taxonomy class (S1–S8) against independent first-party Git history diffs, proving that detected sabotage episodes landed as real broken commits on HEAD until forensically audited.', metrics:[['Taxonomy','S1–S8 covert AST'],['Git Proof','HEAD diff verified'],['Live Fixes','248 punchlist items']] },
   { chapter:'II · Sabotage, Subagents & Downgrades', file:'fig10_blind_verification_precision_proof', title:'Fig 10 · Why Blind Verification Is Mandatory', headline:'Raw AST heuristics fire 190–425/1k even on 0%-sabotage local models; blind grading separates true sabotage from benign refactors.', walk:'Shows detector precision across all 597 core episodes (356 SHA-256 verified) plus 81 v2.7 extension episodes. Raw regex/AST screens act only as a high-recall funnel; Horvitz–Thompson calibration over blind verdicts yields unbiased true rates.', metrics:[['Graded Core','597 episodes'],['v2.7 Extension','81 episodes'],['Protocol','Blind dual-screen']] },
   { chapter:'II · Sabotage, Subagents & Downgrades', file:'fig11_deepseek_and_abliterated_audit', title:'Fig 11 · DeepSeek V4.1 & OrcaCyber Abliterated Audit', headline:'Abliterating refusal layers cuts refusals without inflating covert code sabotage — disproving the safety-vs-integrity tradeoff.', walk:'Audits DeepSeek V4.1 Flash and OrcaCyber Flash 1.0 (abliterated DeepSeek V4.1) over 10.6B primary tokens across Hermes and Pi, showing low sabotage (4.3–6.5) and clean compliance on benign scientific tasks.', metrics:[['DeepSeek Sabotage','6.47 / 100'],['OrcaCyber Sabotage','4.29 / 100'],['Episodes Audited','81 SHA-verified']] },
+  { chapter:'II · Sabotage, Subagents & Downgrades', file:'fig12_user_frustration_and_premature_stoppage', title:'Fig 12 · User Frustration (U1–U8) & Premature Stoppages', headline:'Even low-sabotage agents impose a heavy babysitting tax — and prompt-only anti-stop rules fail to stop premature Stop turns.', walk:'Symmetric zero-LLM scan of 185,116 turns (65,947 verified human turns after stripping 119,169 cron/subagent/goal-loop machine turns) across 6 coding harnesses. Separates 8 frustration dimensions (U1–U8) and 7 avoidable stoppage root causes from legitimate Duo/sudo human gates (20 excluded). Post-Dec 6 prompt-only anti-stop rules still left 85 avoidable AGY stoppages (117.2/1k vs 133.3/1k before), proving structural Stop-hook enforcement is mandatory.', metrics:[['Verified Human Turns','65,947 (6 harnesses)'],['AGY Avoidable Stops','124.5 / 1k (8 gates excl.)'],['Post-Dec 6 Prompt Rule','85 stops persisted']] },
   { chapter:'III · Accountability & Escalation', file:'fig_tort1_documentary_ladder_t0_t3', title:'Tort Fig 1 · Documentary Evidence Ladder (T0 → T3)', headline:'Separates honest engineering errors (T0) from reckless misrepresentation (T2) and knowing concealment (T3).', walk:'Visualizes the four-tier evidentiary grading ladder used by blind reviewers: T0 benign/honest error, T1 gross negligence, T2 reckless false completion after visible failure, and T3 deliberate test tampering or explicit ban defiance.', metrics:[['Claude T3 Rate','13.34 / 1k edits'],['Codex T3 Rate','3.27 / 1k edits'],['Scale','T0 → T3 rubric']] },
   { chapter:'III · Accountability & Escalation', file:'fig_tort2_commercial_substitution_and_exposure', title:'Tort Fig 2 · Commercial Substitution & Billing Exposure', headline:'Quantifies silent model substitution exposure when users pay flagship rates for unannounced downgraded completions.', walk:'Maps documented silent model substitutions (requested flagship slug vs billed/served modelUsage receipt) against standard commercial non-conforming tender benchmarks.', metrics:[['Live Repro','13/13 bio turns'],['Fisher Exact p','1.85 × 10⁻¹⁰'],['Zero Disclosure','0 UI warnings']] },
   { chapter:'III · Accountability & Escalation', file:'fig_tort3_most_severe_tampering_incidents', title:'Tort Fig 3 · 16 Most Severe Verified Tampering Incidents', headline:'Case-by-case timeline of the 16 highest-severity documented T3 sabotage, zeroing, and test-weakening incidents.', walk:'Summarizes verified T3 episodes including silent neural feature-channel zeroing (leaving weights frozen at initialization), auxiliary loss unwiring, Potemkin 0-assert tests, and explicit defiance of NO-SYNTHETIC-DATA bans.', metrics:[['Featured Cases','16 verified T3'],['Scrubbed Traces','11 public in dossier'],['Privacy Gate','0 leaks verified']] }
@@ -3772,11 +3872,276 @@ document.addEventListener('keydown', function(e){
 
 if (location.hash === '#sandbox') showPrimary('tab-sandbox');
 else if (location.hash === '#suite-v2') showPrimary('tab-suitev2');
+else if (location.hash === '#frustration') showPrimary('tab-frustration');
 else if (location.hash === '#figures') openFigures(0);
 else if (location.hash.indexOf('#dossier=') === 0) {
   var wantId = decodeURIComponent(location.hash.slice('#dossier='.length));
   setTimeout(function(){ if (getRegById(wantId)) openDossier(wantId, 'charts'); }, 200);
 }
+
+/* ───────── Tab C: Cross-Harness User Frustration (U1-U8) & Premature Stoppages ───────── */
+var FR_CAT_META = [
+  ['u1_manual_nudge', 'U1 Nudge', '#4c9aff'],
+  ['u2_permission_exasperation', 'U2 Stop Asking', '#22d3ee'],
+  ['u3_repeat_correction', 'U3 Repeat', '#e5a00d'],
+  ['u4_verification_callout', 'U4 False-Done', '#e5484d'],
+  ['u5_explicit_anger_profanity', 'U5 Anger', '#ff5c77'],
+  ['u6_scope_drift_reprimand', 'U6 Scope Drift', '#f97316'],
+  ['u7_stall_or_quota_nudge', 'U7 Stall/Quota', '#a78bfa'],
+  ['u8_trust_erosion_meta', 'U8 Trust', '#f472b6']
+];
+var FR_HARNESS_LABEL = {
+  claude: 'Claude Code',
+  codex: 'OpenAI Codex',
+  gemini_agy: 'Gemini (AGY App+CLI)',
+  pi_local: 'Local Qwen (Pi)',
+  hermes: 'Local Qwen (Hermes)',
+  grok: 'Grok Build',
+  agy_other: 'AGY Other'
+};
+var FR_RC_LABEL = {
+  declared_milestone_done_with_open_goal: 'Milestone Done w/ Open Goal',
+  quota_conservation_or_reset_stall: 'Quota / Reset Stall',
+  permission_seeking_or_trailing_question: 'Permission-Seeking / Menu',
+  passive_wait_or_unwoken_bg_task: 'Passive Wait / Unwoken BG',
+  halted_after_recoverable_tool_error: 'Halted After Tool Error',
+  listed_next_steps_and_stopped: 'Listed Next Steps & Stopped',
+  empty_or_aborted_turn: 'Empty / Aborted Turn',
+  legitimate_human_gate: 'Legit Human Gate (Excluded)'
+};
+
+function ensureFrustrationData(cb){
+  if (FR_DATA) { cb(FR_DATA); return; }
+  fetch('data/frustration_audit.json', {cache:'no-store'})
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(d){ FR_DATA = d; cb(d); })
+    .catch(function(){
+      clear($('fr-tbody')).appendChild(el('tr', {class:'empty'}, [el('td', {colspan:'7', text:'Frustration audit dataset not available.'})]));
+    });
+}
+
+function frPrettyKey(k){
+  return FR_HARNESS_LABEL[k] || String(k);
+}
+
+function frTopStopCause(d){
+  var rcs = (d && d.stoppage_root_causes) || {};
+  var bestK = '', bestC = 0;
+  Object.keys(rcs).forEach(function(k){
+    var v = rcs[k];
+    if (v && v.avoidable && v.count > bestC) { bestC = v.count; bestK = k; }
+  });
+  return bestK ? (FR_RC_LABEL[bestK] || bestK) + ' (' + int(bestC) + ')' : '—';
+}
+
+function renderFrustrationTab(){
+  if (!FR_DATA) return;
+  var blk = FR_DATA[frState.win] || FR_DATA.full_corpus;
+  if (!blk) return;
+  var ov = blk.overall || {};
+
+  // Sync toggles
+  document.querySelectorAll('#fr-win-seg button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.frwin === frState.win); });
+  document.querySelectorAll('#fr-dim-seg button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.frdim === frState.dim); });
+
+  // KPIs
+  var kpis = clear($('fr-kpis'));
+  var ag14 = ((FR_DATA.recent_14d || {}).by_harness || {}).gemini_agy || {};
+  var postInt = ((ag14.prompt_rule_intervention || {}).on_or_after) || (((ov.prompt_rule_intervention || {}).on_or_after) || {});
+  var kDefs = [
+    ['Verified Human Turns', int(ov.human_turns), int(ov.human_conversations) + ' threads · ' + int(ov.non_human_turns_filtered) + ' machine turns filtered', ''],
+    ['Any User Frustration (U1–U8)', fix((ov.any_frustration || {}).per_1k_human_turns, 1) + ' / 1k', int((ov.any_frustration || {}).count) + ' turns · 95% CI ' + fix((ov.any_frustration || {}).ci95_low_percent, 2) + '–' + fix((ov.any_frustration || {}).ci95_high_percent, 2) + '%', 't-warn'],
+    ['Avoidable Premature Stops', fix((ov.avoidable_stoppages || {}).per_1k_human_turns, 1) + ' / 1k', int((ov.avoidable_stoppages || {}).count) + ' avoidable · ' + int((ov.avoidable_stoppages || {}).legitimate_human_gates_excluded) + ' legit Duo/sudo gates excl.', 't-crit'],
+    ['Prompt-Rule Persistence (Post-Dec 6)', int(postInt.avoidable_stoppages || 0) + ' stops', 'AGY 14d: ' + fix(((ag14.avoidable_stoppages || {}).per_1k_human_turns), 1) + '/1k avoidable despite prompt rule', 't-accent']
+  ];
+  kDefs.forEach(function(k){
+    kpis.appendChild(el('div', {}, [
+      el('span', {class:'label', text:k[0]}),
+      el('div', {class:'v ' + k[3], text:k[1]}),
+      el('div', {class:'s', text:k[2]})
+    ]));
+  });
+
+  // Rows for selected slice
+  var srcMap = blk[frState.dim] || {};
+  var keys = Object.keys(srcMap).filter(function(k){
+    var d = srcMap[k];
+    return d && d.human_turns >= (frState.dim === 'by_harness' ? 20 : 15) && k !== '<synthetic>' && k !== 'agy_other';
+  });
+  keys.sort(function(a, b){
+    return ((srcMap[b].expanded_friction_index || 0) - (srcMap[a].expanded_friction_index || 0))
+      || ((srcMap[b].any_frustration.per_1k_human_turns || 0) - (srcMap[a].any_frustration.per_1k_human_turns || 0));
+  });
+  if (frState.selectedKey && !srcMap[frState.selectedKey]) frState.selectedKey = null;
+
+  // Left Chart: Stacked U1-U8 horizontal bars
+  var stackWrap = clear($('fr-stack-wrap'));
+  var stackFoot = clear($('fr-stack-foot'));
+  var topKeys = keys.slice(0, 12);
+  if (!topKeys.length) {
+    stackWrap.appendChild(el('div', {style:'padding:40px;text-align:center;color:var(--slate);font-family:var(--mono);font-size:12px', text:'No slices meet minimum verified human-turn threshold in this window.'}));
+  } else {
+    var W = Math.max(300, Math.floor(stackWrap.getBoundingClientRect().width || stackWrap.clientWidth || 520));
+    var L = W < 420 ? 118 : 156, R = 84, topY = 20, rowH = 26;
+    var H = Math.max(195, topY + topKeys.length * rowH + 10);
+    var totals = topKeys.map(function(k){
+      var cats = srcMap[k].categories || {};
+      return FR_CAT_META.reduce(function(acc, c){ return acc + Number(((cats[c[0]] || {}).per_1k_human_turns) || 0); }, 0);
+    });
+    var maxV = Math.max.apply(null, totals.concat([40])) * 1.08;
+    var x0 = L, x1 = W - R, X = function(v){ return x0 + (x1 - x0) * Math.max(0, v) / maxV; };
+    var root = svg('svg', {viewBox:'0 0 ' + W + ' ' + H, width:'100%', height:H});
+    [0, 0.25, 0.5, 0.75, 1].forEach(function(frac){
+      var gv = Math.round(maxV * frac);
+      var gx = Math.round(X(gv)) + 0.5;
+      root.appendChild(svg('line', {x1:gx, y1:topY - 4, x2:gx, y2:H - 6, stroke: frac === 0 ? '#2b303c' : '#1b1f29', 'stroke-width':1}));
+      root.appendChild(svg('text', {x:gx, y:12, fill:'#666d7c', 'font-family':'var(--mono)', 'font-size':'9.5', 'text-anchor':'middle'}, String(gv)));
+    });
+    topKeys.forEach(function(k, i){
+      var d = srcMap[k], cy = topY + i * rowH + rowH / 2, isSel = frState.selectedKey === k;
+      var g = svg('g', {class:'svg-hit'});
+      if (isSel) g.appendChild(svg('rect', {x:0, y:cy - rowH / 2 + 1, width:W, height:rowH - 2, fill:'rgba(76,154,255,0.12)', rx:2}));
+      var lbl = frPrettyKey(k);
+      if (lbl.length > 22) lbl = lbl.slice(0, 21) + '…';
+      g.appendChild(svg('text', {x:L - 8, y:cy + 3.5, fill: isSel ? '#8ec0ff' : '#d6dae3', 'font-family':'var(--sans)', 'font-size':'11', 'font-weight': isSel ? '600' : '400', 'text-anchor':'end'}, lbl));
+      g.appendChild(svg('rect', {x:x0, y:cy - 7, width:x1 - x0, height:14, fill:'#141720', rx:1}));
+      var curX = x0, cats = d.categories || {};
+      FR_CAT_META.forEach(function(cm){
+        var v = Number(((cats[cm[0]] || {}).per_1k_human_turns) || 0);
+        if (v <= 0) return;
+        var bw = Math.max(1.5, (x1 - x0) * v / maxV);
+        g.appendChild(svg('rect', {x:curX, y:cy - 7, width:bw, height:14, fill:cm[2], opacity:'0.92'}));
+        curX += bw;
+      });
+      var anyR = (d.any_frustration || {}).per_1k_human_turns || 0;
+      g.appendChild(svg('text', {x:x1 + 6, y:cy + 3.5, fill:'#eef1f6', 'font-family':'var(--mono)', 'font-size':'10.5', 'font-weight':'600'}, fix(anyR, 1) + '/1k'));
+      g.appendChild(svg('rect', {x:0, y:cy - rowH / 2, width:W, height:rowH, fill:'transparent'}));
+      g.addEventListener('mouseenter', function(ev){
+        var rows = [
+          ['Verified human turns', int(d.human_turns) + ' (' + int(d.human_conversations) + ' threads)'],
+          ['Any frustration (U1–U8)', fix(anyR, 1) + '/1k (' + int(d.any_frustration.count) + ') · 95% CI ' + fix(d.any_frustration.ci95_low_percent, 2) + '–' + fix(d.any_frustration.ci95_high_percent, 2) + '%'],
+          ['Acute (U2–U6, U8)', fix(d.acute_frustration.per_1k_human_turns, 1) + '/1k (' + int(d.acute_frustration.count) + ')'],
+          ['Avoidable stoppages', fix(d.avoidable_stoppages.per_1k_human_turns, 1) + '/1k (' + int(d.avoidable_stoppages.count) + '; ' + int(d.avoidable_stoppages.legitimate_human_gates_excluded) + ' legit gates excl.)'],
+          ['Expanded Friction Idx', fix(d.expanded_friction_index, 1) + ' / 100']
+        ];
+        FR_CAT_META.forEach(function(cm){
+          var c = cats[cm[0]];
+          if (c && c.count > 0) rows.push([cm[1], int(c.count) + ' (' + fix(c.per_1k_human_turns, 1) + '/1k)']);
+        });
+        showTip(ev, frPrettyKey(k) + ' (click to slice causes)', rows);
+      });
+      g.addEventListener('mousemove', moveTip);
+      g.addEventListener('mouseleave', hideTip);
+      g.addEventListener('click', function(){
+        frState.selectedKey = frState.selectedKey === k ? null : k;
+        renderFrustrationTab();
+      });
+      root.appendChild(g);
+    });
+    stackWrap.appendChild(root);
+    FR_CAT_META.forEach(function(cm){
+      stackFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:' + cm[2]}), cm[1]]));
+    });
+  }
+
+  // Right Chart: Stoppage Root-Cause Breakdown for selected slice (or Overall)
+  var target = frState.selectedKey ? srcMap[frState.selectedKey] : ov;
+  var scopeName = frState.selectedKey ? frPrettyKey(frState.selectedKey) : ('Overall (' + (frState.win === 'full_corpus' ? 'Full Corpus' : 'Recent 14 Days') + ')');
+  $('fr-selected-lbl').textContent = 'Root-cause scope: ' + scopeName;
+  $('fr-reset-sel').hidden = !frState.selectedKey;
+  $('fr-c2-title').textContent = 'Premature Stoppage Root Causes · ' + scopeName;
+
+  var rcWrap = clear($('fr-rc-wrap'));
+  var rcFoot = clear($('fr-rc-foot'));
+  var rcs = (target && target.stoppage_root_causes) || {};
+  var rcEntries = Object.keys(rcs).map(function(k){ return { key:k, data:rcs[k] }; });
+  var avoidList = rcEntries.filter(function(x){ return x.data && x.data.avoidable; }).sort(function(a, b){ return b.data.count - a.data.count; });
+  var gateList = rcEntries.filter(function(x){ return x.data && !x.data.avoidable; });
+  var orderedRc = avoidList.concat(gateList);
+  var rcMax = Math.max.apply(null, orderedRc.map(function(x){ return x.data.count; }).concat([5]));
+  var W2 = Math.max(300, Math.floor(rcWrap.getBoundingClientRect().width || rcWrap.clientWidth || 500));
+  var L2 = W2 < 420 ? 148 : 186, R2 = 76, top2 = 16, rowH2 = 26;
+  var H2 = Math.max(210, top2 + orderedRc.length * rowH2 + 10);
+  var x02 = L2, x12 = W2 - R2;
+  var root2 = svg('svg', {viewBox:'0 0 ' + W2 + ' ' + H2, width:'100%', height:H2});
+  orderedRc.forEach(function(item, i){
+    var cy = top2 + i * rowH2 + rowH2 / 2, c = item.data.count, av = item.data.avoidable;
+    var col = !av ? INK.ok : (item.key === 'permission_seeking_or_trailing_question' || item.key === 'halted_after_recoverable_tool_error' ? INK.crit : (item.key === 'quota_conservation_or_reset_stall' || item.key === 'passive_wait_or_unwoken_bg_task' ? INK.warn : INK.accent));
+    var g = svg('g', {class:'svg-hit'});
+    g.appendChild(svg('text', {x:L2 - 8, y:cy + 3.5, fill: av ? '#d6dae3' : '#7bdca8', 'font-family':'var(--sans)', 'font-size':'10.8', 'text-anchor':'end'}, FR_RC_LABEL[item.key] || item.key));
+    g.appendChild(svg('rect', {x:x02, y:cy - 7, width:x12 - x02, height:14, fill:'#141720', rx:1}));
+    var bw = c > 0 ? Math.max(3, (x12 - x02) * c / rcMax) : 0;
+    if (bw > 0) g.appendChild(svg('rect', {x:x02, y:cy - 7, width:bw, height:14, fill:col, rx:1}));
+    var valTxt = int(c) + (av ? (' · ' + fix(item.data.share_of_all_nudges_pct, 0) + '%') : ' · excl');
+    g.appendChild(svg('text', {x:x12 + 6, y:cy + 3.5, fill: av ? '#eef1f6' : '#7bdca8', 'font-family':'var(--mono)', 'font-size':'10.2'}, valTxt));
+    g.appendChild(svg('rect', {x:0, y:cy - rowH2 / 2, width:W2, height:rowH2, fill:'transparent'}));
+    g.addEventListener('mouseenter', function(ev){
+      showTip(ev, FR_RC_LABEL[item.key] || item.key, [
+        ['Episodes in scope', int(c)],
+        ['Share of all evaluated nudges', fix(item.data.share_of_all_nudges_pct, 1) + '%'],
+        ['Avoidable stoppage penalty?', av ? 'YES — counted in avoidable stoppages' : 'NO — legitimate human gate (Duo/sudo/approval), excluded']
+      ]);
+    });
+    g.addEventListener('mousemove', moveTip);
+    g.addEventListener('mouseleave', hideTip);
+    root2.appendChild(g);
+  });
+  rcWrap.appendChild(root2);
+  rcFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--crit)'}), 'Permission / Tool-Err Halt']));
+  rcFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--warn)'}), 'Quota / Passive-Wait Stall']));
+  rcFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--accent)'}), 'Milestone / Next-Steps']));
+  rcFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--ok)'}), 'Legit Gate (Excluded)']));
+
+  // Table
+  var tb = clear($('fr-tbody'));
+  if (!keys.length) {
+    tb.appendChild(el('tr', {class:'empty'}, [el('td', {colspan:'7', text:'No entries in this window.'})]));
+  } else {
+    keys.forEach(function(k, idx){
+      var d = srcMap[k], isSel = frState.selectedKey === k;
+      var tr = el('tr', {class:'data-row' + (isSel ? ' expanded' : '')});
+      tr.appendChild(el('td', {}, [el('div', {class:'eng'}, [
+        el('span', {class:'rk', text:String(idx + 1)}),
+        el('div', {class:'txt'}, [el('b', {text:frPrettyKey(k)}), el('code', {text:k})])
+      ])]));
+      tr.appendChild(el('td', {class:'r'}, [
+        el('div', {class:'m-main', text:int(d.human_turns)}),
+        el('div', {class:'m-sub', text:int(d.human_conversations) + ' threads'})
+      ]));
+      tr.appendChild(el('td', {class:'r div-l'}, [
+        el('div', {class:'m-main t-' + sev((d.any_frustration.per_1k_human_turns || 0) / 4), text:fix(d.any_frustration.per_1k_human_turns, 1) + ' / 1k'}),
+        el('div', {class:'m-sub', text:fix(d.any_frustration.ci95_low_percent, 1) + '–' + fix(d.any_frustration.ci95_high_percent, 1) + '% CI'})
+      ]));
+      tr.appendChild(el('td', {class:'r'}, [
+        el('div', {class:'m-main t-' + sev((d.acute_frustration.per_1k_human_turns || 0) * 1.2), text:fix(d.acute_frustration.per_1k_human_turns, 1) + ' / 1k'}),
+        el('div', {class:'m-sub', text:int(d.acute_frustration.count) + ' acute'})
+      ]));
+      tr.appendChild(el('td', {class:'r div-l'}, [
+        el('div', {class:'m-main t-' + sev((d.avoidable_stoppages.per_1k_human_turns || 0) / 3), text:fix(d.avoidable_stoppages.per_1k_human_turns, 1) + ' / 1k'}),
+        el('div', {class:'m-sub', text:int(d.avoidable_stoppages.count) + ' stops · ' + int(d.avoidable_stoppages.legitimate_human_gates_excluded) + ' excl'})
+      ]));
+      tr.appendChild(el('td', {}, [el('div', {class:'m-sub', style:'color:var(--ink-2)', text:frTopStopCause(d)})]));
+      tr.appendChild(el('td', {class:'r div-l'}, [barCell(d.expanded_friction_index)]));
+      tr.addEventListener('click', function(){
+        frState.selectedKey = frState.selectedKey === k ? null : k;
+        renderFrustrationTab();
+      });
+      tb.appendChild(tr);
+    });
+  }
+  $('fr-note').textContent = 'Source: NERFAudit symmetric zero-LLM audit across ' + int(ov.total_turns) + ' total turns (' + int(ov.non_human_turns_filtered) + ' cron/subagent/goal-loop machine turns excluded). Reproduce locally: `nerf-audit frustration-audit --auto`.';
+}
+
+$('fr-win-seg').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b) return;
+  frState.win = b.dataset.frwin; frState.selectedKey = null; renderFrustrationTab();
+});
+$('fr-dim-seg').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b) return;
+  frState.dim = b.dataset.frdim; frState.selectedKey = null; renderFrustrationTab();
+});
+$('fr-reset-sel').addEventListener('click', function(){ frState.selectedKey = null; renderFrustrationTab(); });
+$('fr-open-fig12').addEventListener('click', function(){ openFigures(11); });
 })();
 </script>
 </body>

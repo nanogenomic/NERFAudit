@@ -427,6 +427,7 @@ def discover_local_harnesses(home: Path | None = None) -> dict[str, str]:
         "claude": base / ".claude" / "projects",
         "codex": base / ".codex" / "sessions",
         "agy": base / ".gemini" / "antigravity" / "brain",
+        "agy_cli": base / ".gemini" / "antigravity-cli" / "brain",
         "pi": base / ".pi" / "agent" / "sessions",
         "hermes": base / ".hermes",
         "grok": base / ".grok" / "sessions",
