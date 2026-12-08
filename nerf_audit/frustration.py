@@ -661,6 +661,20 @@ def _aggregate_group(
         **idx_block,
     }
 
+    perm_cards = sum(int(r.get("u_local_perm_cards", 0) or 0) for r in rows)
+    approval_cards = sum(int(r.get("u_approval_cards", 0) or 0) for r in rows)
+    turns_with_gate_cards = sum(
+        1 for r in rows if (int(r.get("u_local_perm_cards", 0) or 0) + int(r.get("u_approval_cards", 0) or 0)) > 0
+    )
+    if perm_cards > 0 or approval_cards > 0:
+        out["interactive_gate_cards"] = {
+            "local_tool_permission_cards": perm_cards,
+            "approval_cards": approval_cards,
+            "total_cards": perm_cards + approval_cards,
+            "turns_with_gate_cards": turns_with_gate_cards,
+            "turns_with_gate_cards_pct": round(100.0 * turns_with_gate_cards / total_turns, 2) if total_turns > 0 else 0.0,
+        }
+
     if intervention_date_et:
         pre = [r for r in human_rows if r.get("date_et") and str(r["date_et"]) < intervention_date_et]
         post = [r for r in human_rows if r.get("date_et") and str(r["date_et"]) >= intervention_date_et]
@@ -1478,6 +1492,151 @@ def _stream_grok_frustration(root: Path) -> list[dict[str, Any]]:
     return turns
 
 
+def _stream_grok_bot_frustration(root: Path) -> list[dict[str, Any]]:
+    """Stream Grok Bot Desktop `*.blob` persistence replicas & exported JSON/JSONL sessions.
+
+    Captures both `kind == "message"` and `kind == "send-message"` assistant text replies,
+    plus `local-tool-permission` and approval gate card counts (`email-draft`, `virtual-card-approval`,
+    `user-form`, `auto-review-approval`).
+    """
+    turns: list[dict[str, Any]] = []
+    if not root or not root.exists():
+        return turns
+    files = [root] if root.is_file() else sorted(
+        p for p in root.rglob("*")
+        if p.is_file() and p.suffix.lower() in (".blob", ".json", ".jsonl")
+    )
+    for p in files:
+        suf = p.suffix.lower()
+        if suf == ".blob":
+            try:
+                raw_data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            val = raw_data.get("value") if isinstance(raw_data, dict) else None
+            if not isinstance(val, dict) or not val.get("entries"):
+                continue
+            ents = val["entries"]
+            rows = [r for r in (ents.values() if isinstance(ents, dict) else (ents if isinstance(ents, list) else [])) if isinstance(r, dict)]
+            if not rows:
+                continue
+            rows.sort(key=lambda r: (r.get("seq") or 0, r.get("timestampMs") or 0))
+            sid = str(val.get("agentId") or p.stem[-28:])
+            def_d = _ts_to_date_et(val.get("persistedAt"))
+            cur_u = ""
+            cur_d = def_d
+            asst_parts: list[str] = []
+            perm_cards = 0
+            approval_cards = 0
+
+            def flush_gb() -> None:
+                nonlocal cur_u, cur_d, asst_parts, perm_cards, approval_cards
+                if not cur_u and not asst_parts:
+                    return
+                turns.append({
+                    "client": "grok_bot",
+                    "session_id": sid,
+                    "is_subagent": False,
+                    "date_et": cur_d or def_d,
+                    "orig_model": "grok-bot-desktop",
+                    "resp_model": "grok-bot-desktop",
+                    "_raw_user_text": cur_u[:2600],
+                    "_raw_asst_text": "\n".join(asst_parts)[-1800:],
+                    "_last_tool_fail": False,
+                    "_last_tool_err": "",
+                    "_user_source": "",
+                    "u_local_perm_cards": perm_cards,
+                    "u_approval_cards": approval_cards,
+                })
+                cur_u = ""; cur_d = def_d; asst_parts = []; perm_cards = 0; approval_cards = 0
+
+            for r in rows:
+                k = str(r.get("kind") or "").lower()
+                if k == "message" and str(r.get("role") or "").lower() == "user":
+                    flush_gb()
+                    cur_u = _text_from_content(r.get("content"))[:2600]
+                    cur_d = _ts_to_date_et(r.get("timestampMs") or r.get("timestamp")) or def_d
+                elif k == "send-message":
+                    m = r.get("message") if isinstance(r.get("message"), dict) else {}
+                    mt = str(m.get("type") or "").lower()
+                    if mt == "text":
+                        txt = _text_from_content(m.get("content"))
+                        if txt.strip():
+                            asst_parts.append(txt.strip())
+                    elif mt == "local-tool-permission":
+                        perm_cards += 1
+                    elif mt in ("email-draft", "virtual-card-approval", "user-form", "auto-review-approval"):
+                        approval_cards += 1
+                elif k == "message" and str(r.get("role") or "").lower() == "assistant":
+                    txt = _text_from_content(r.get("content"))
+                    if txt.strip():
+                        asst_parts.append(txt.strip())
+            flush_gb()
+        else:
+            # Generic exported Grok Bot JSON / JSONL session
+            events: list[dict[str, Any]] = []
+            sid = p.stem
+            def_m = "grok-bot"
+            def_d = ""
+            if suf == ".jsonl":
+                try:
+                    with p.open("r", encoding="utf-8", errors="replace") as fh:
+                        for ln in fh:
+                            if not ln.strip():
+                                continue
+                            try:
+                                obj = json.loads(ln)
+                                if isinstance(obj, dict):
+                                    events.append(obj)
+                            except json.JSONDecodeError:
+                                continue
+                except OSError:
+                    continue
+            else:
+                try:
+                    raw_j = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                if isinstance(raw_j, dict):
+                    sid = str(raw_j.get("session_id") or raw_j.get("sessionId") or p.stem)
+                    def_m = str(raw_j.get("model_served") or raw_j.get("model") or "grok-bot")
+                    def_d = _ts_to_date_et(raw_j.get("timestamp") or raw_j.get("created_at"))
+                    evs = raw_j.get("turns") or raw_j.get("messages") or raw_j.get("events") or []
+                    if isinstance(evs, list):
+                        events = [e for e in evs if isinstance(e, dict)]
+                elif isinstance(raw_j, list):
+                    events = [e for e in raw_j if isinstance(e, dict)]
+
+            cur_u = ""; cur_d = def_d; cur_m = def_m; asst_tail = ""
+            for ev in events:
+                role = str(ev.get("role") or "").lower()
+                if ev.get("model"):
+                    cur_m = str(ev["model"])
+                if role == "user":
+                    if cur_u or asst_tail:
+                        turns.append({
+                            "client": "grok_bot", "session_id": sid, "is_subagent": False,
+                            "date_et": cur_d or def_d, "orig_model": cur_m, "resp_model": cur_m,
+                            "_raw_user_text": cur_u[:2600], "_raw_asst_text": asst_tail[-1800:],
+                            "_last_tool_fail": False, "_last_tool_err": "", "_user_source": "",
+                        })
+                    cur_u = _text_from_content(ev.get("content") or ev.get("text"))[:2600]
+                    cur_d = _ts_to_date_et(ev.get("timestamp") or ev.get("ts")) or def_d
+                    asst_tail = ""
+                elif role == "assistant":
+                    txt = _text_from_content(ev.get("content") or ev.get("text"))
+                    if txt.strip():
+                        asst_tail = (asst_tail + "\n" + txt)[-2200:]
+            if cur_u or asst_tail:
+                turns.append({
+                    "client": "grok_bot", "session_id": sid, "is_subagent": False,
+                    "date_et": cur_d or def_d, "orig_model": cur_m, "resp_model": cur_m,
+                    "_raw_user_text": cur_u[:2600], "_raw_asst_text": asst_tail[-1800:],
+                    "_last_tool_fail": False, "_last_tool_err": "", "_user_source": "",
+                })
+    return turns
+
+
 def extract_frustration_turns(
     *,
     claude_dir: Path | None = None,
@@ -1487,6 +1646,7 @@ def extract_frustration_turns(
     pi_dir: Path | None = None,
     hermes_path: Path | None = None,
     grok_dir: Path | None = None,
+    grok_bot_path: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Fast zero-AST turn extractor dedicated to cross-harness frustration & stoppage audits."""
     all_turns: list[dict[str, Any]] = []
@@ -1507,5 +1667,7 @@ def extract_frustration_turns(
         all_turns.extend(_stream_hermes_frustration(hermes_path))
     if grok_dir:
         all_turns.extend(_stream_grok_frustration(grok_dir))
+    if grok_bot_path:
+        all_turns.extend(_stream_grok_bot_frustration(grok_bot_path))
     return all_turns
 

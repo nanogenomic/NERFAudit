@@ -51,6 +51,7 @@ NEUTRAL_FILES: frozenset[str] = frozenset({
     "report.py",
     "guard.py",
     "hook_targets.py",
+    "stop_inquisition.py",
     "session_import.py",
     "reproduce_figures.py",
     "runtime_probes.py",

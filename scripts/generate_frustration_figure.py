@@ -41,6 +41,7 @@ HARNESS_LABELS = {
     "pi_local": "Local Qwen (Pi)",
     "hermes": "Local Qwen (Hermes)",
     "grok": "Grok Build",
+    "grok_bot": "Grok Bot Desktop",
     "agy_other": "AGY Other",
 }
 
@@ -68,6 +69,8 @@ RC_SHORT = {
 
 
 def _short_model(m: str) -> str:
+    if m == "grok-bot-desktop":
+        return "Grok Bot Desktop"
     return (
         m.replace("gemini-4-", "Gem4 ")
         .replace("claude-", "Claude ")
@@ -102,10 +105,14 @@ def render_figure(data_path: Path, out_dir: Path) -> list[Path]:
         "NERFAUDIT v1.2  |  CROSS-HARNESS USER FRUSTRATION (U1–U8) & PREMATURE STOPPAGE ANATOMY",
         fontsize=9.5, fontweight="bold", color=ACCENT, family="DejaVu Sans Mono",
     )
+    plotted_harnesses = [
+        (h, d) for h, d in full["by_harness"].items()
+        if d.get("human_turns", 0) >= 50 and h != "agy_other"
+    ]
     fig.text(
         0.032, 0.922,
-        "The Babysitting Tax: Manual Nudges, Repeat Corrections & Premature Stoppage Across 6 Coding Harnesses",
-        fontsize=16.5, fontweight="bold", color=INK,
+        f"The Babysitting Tax: Manual Nudges, Acute Frustration & Premature Stoppage Across {len(plotted_harnesses)} Agent Harnesses",
+        fontsize=15.8, fontweight="bold", color=INK,
     )
     fig.text(
         0.032, 0.896,
@@ -269,8 +276,8 @@ def render_figure(data_path: Path, out_dir: Path) -> list[Path]:
     fig.text(
         0.032, 0.015,
         "Source: NERFAudit v1.2 `nerf-audit frustration-audit --auto` · Zero raw prompts or proprietary identifiers exported · "
-        "Reproducible across Claude Code, Codex, AGY App+CLI, Pi, Hermes, and Grok · nerfaudit.com",
-        fontsize=7.8, color=DIM, family="DejaVu Sans Mono",
+        "Reproducible across Claude Code, Codex, AGY App+CLI, Pi, Hermes, Grok Build & Grok Bot Desktop · nerfaudit.com",
+        fontsize=7.6, color=DIM, family="DejaVu Sans Mono",
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)

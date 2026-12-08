@@ -2244,8 +2244,23 @@ def _extract_grok_bot_turns(root: Path) -> tuple[list[dict[str, Any]], list[str]
                     default_sid = str(val["agentId"])
                 if val.get("persistedAt"):
                     default_ts = _ts_to_iso(val["persistedAt"])
+                entry_list.sort(key=lambda e: (e.get("seq") or 0, e.get("timestampMs") or 0))
                 for ent in entry_list:
                     kind = str(ent.get("kind") or "").lower()
+                    if kind == "send-message":
+                        msg_obj = ent.get("message") if isinstance(ent.get("message"), dict) else {}
+                        mtype = str(msg_obj.get("type") or "").lower()
+                        if mtype == "text":
+                            txt = _extract_grok_bot_entry_text(ent)
+                            if txt.strip():
+                                events.append({
+                                    "role": "assistant",
+                                    "content": txt,
+                                    "timestamp": ent.get("timestampMs") or ent.get("timestamp") or default_ts,
+                                    "session_id": default_sid,
+                                    "tool_calls": ent.get("tool_calls") or [],
+                                })
+                        continue
                     if kind not in _GROK_BOT_BLOB_KINDS:
                         continue
                     msg_obj = ent.get("message") if isinstance(ent.get("message"), dict) else {}

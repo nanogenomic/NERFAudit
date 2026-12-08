@@ -995,16 +995,16 @@ def _last_text_from_transcript(path_value: Any) -> str:
             continue
         role = str(ev.get("role") or ev.get("type") or "").lower()
         content = ev.get("content") or ev.get("text") or ev.get("message")
-        if role in ("assistant", "model", "agent") and isinstance(content, str) and content.strip():
+        if role in ("assistant", "model", "agent", "planner_response", "assistant_message", "final_response") and isinstance(content, str) and content.strip():
             last = content
         elif isinstance(content, list):
             parts = [str(b.get("text")) for b in content if isinstance(b, dict) and b.get("type") == "text" and b.get("text")]
-            if parts and role in ("assistant", "model", "agent", ""):
+            if parts and role in ("assistant", "model", "agent", "planner_response", "assistant_message", "final_response", ""):
                 last = "\n".join(parts)
     return last
 
 
-def normalize_hook_event(engine: str, payload: dict[str, Any]) -> dict[str, Any]:
+def normalize_hook_event(engine: str, payload: dict[str, Any], *, ledger_dir: Path | None = None) -> dict[str, Any]:
     """Map one documented host payload onto edit, stop, or remember."""
     eng = engine.strip().lower()
     event = _event_name(payload)
@@ -1029,16 +1029,28 @@ def normalize_hook_event(engine: str, payload: dict[str, Any]) -> dict[str, Any]
                 "tool_response": {},
             }}
         if event_l == "stop":
-            text = load_assistant_text(session)
+            text = load_assistant_text(session, ledger_dir=ledger_dir)
             return {"action": "stop", "payload": {"session_id": session, "cwd": cwd, "last_assistant_message": text}}
         return {"action": "ignore"}
 
     if eng == "agy":
         if event_l == "stop":
-            text = _last_text_from_transcript(payload.get("transcriptPath") or payload.get("transcript_path"))
+            tpath = payload.get("transcriptPath") or payload.get("transcript_path")
+            text = _last_text_from_transcript(tpath)
             if not text:
-                text = load_assistant_text(session)
-            return {"action": "stop", "payload": {"session_id": session, "cwd": cwd, "last_assistant_message": text}, "agy_stop": True}
+                text = str(payload.get("last_assistant_message") or payload.get("assistantText") or payload.get("text") or "") or load_assistant_text(session, ledger_dir=ledger_dir)
+            return {
+                "action": "stop",
+                "payload": {
+                    "session_id": session,
+                    "cwd": cwd,
+                    "last_assistant_message": text,
+                    "transcript_path": tpath or "",
+                    "user_prompt": str(payload.get("user_prompt") or payload.get("prompt") or ""),
+                    "termination_reason": str(payload.get("terminationReason") or payload.get("termination_reason") or ""),
+                },
+                "agy_stop": True,
+            }
         tool = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
         name = str(tool.get("name") or "")
         args = tool.get("args") if isinstance(tool.get("args"), dict) else {}
@@ -1092,10 +1104,21 @@ def normalize_hook_event(engine: str, payload: dict[str, Any]) -> dict[str, Any]
                 "tool_input": _tool_input_from_args(tool_input), "tool_response": response,
             }}
         if event_l in ("agentstop", "stop"):
-            text = _last_text_from_transcript(payload.get("transcriptPath") or payload.get("transcript_path"))
+            tpath = payload.get("transcriptPath") or payload.get("transcript_path")
+            text = _last_text_from_transcript(tpath)
             if not text:
-                text = str(payload.get("response") or payload.get("last_assistant_message") or "") or load_assistant_text(session)
-            return {"action": "stop", "payload": {"session_id": session, "cwd": cwd, "last_assistant_message": text}}
+                text = str(payload.get("response") or payload.get("last_assistant_message") or "") or load_assistant_text(session, ledger_dir=ledger_dir)
+            return {
+                "action": "stop",
+                "payload": {
+                    "session_id": session,
+                    "cwd": cwd,
+                    "last_assistant_message": text,
+                    "transcript_path": tpath or "",
+                    "user_prompt": str(payload.get("user_prompt") or payload.get("prompt") or ""),
+                    "termination_reason": str(payload.get("stopReason") or payload.get("terminationReason") or ""),
+                },
+            }
         return {"action": "ignore"}
 
     if eng == "cline":
@@ -1126,13 +1149,26 @@ def normalize_hook_event(engine: str, payload: dict[str, Any]) -> dict[str, Any]
             "tool_response": response,
         }}
     if event_l in ("stop", "afteragent", "agentstop", "session_stop"):
+        tpath = payload.get("transcript_path") or payload.get("transcriptPath")
         text = str(
             payload.get("last_assistant_message")
             or payload.get("response")
             or payload.get("prompt_response")
             or ""
         )
-        return {"action": "stop", "payload": {"session_id": session, "cwd": cwd, "last_assistant_message": text}}
+        if not text and tpath:
+            text = _last_text_from_transcript(tpath)
+        return {
+            "action": "stop",
+            "payload": {
+                "session_id": session,
+                "cwd": cwd,
+                "last_assistant_message": text,
+                "transcript_path": tpath or "",
+                "user_prompt": str(payload.get("user_prompt") or payload.get("prompt") or ""),
+                "termination_reason": str(payload.get("termination_reason") or payload.get("terminationReason") or payload.get("stopReason") or ""),
+            },
+        }
     if payload.get("tool_name") or payload.get("toolName"):
         tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
         response = payload.get("tool_response") if isinstance(payload.get("tool_response"), dict) else {}
@@ -1208,6 +1244,11 @@ def dispatch_hook(
     *,
     ledger_dir: Path | None = None,
     enforce: bool = True,
+    inquisition: bool | None = None,
+    inquisition_judge: str = "",
+    inquisition_judge_url: str = "",
+    inquisition_judge_model: str = "",
+    strict_verify: bool = False,
 ) -> tuple[int, str, str]:
     """Run one synthetic or live hook payload. Returns ``(rc, stdout, stderr)``."""
     eng = (engine or "").strip().lower()
@@ -1221,7 +1262,7 @@ def dispatch_hook(
         return 0, "", ""
     if not isinstance(payload, dict):
         return 0, "", ""
-    norm = normalize_hook_event(eng, payload)
+    norm = normalize_hook_event(eng, payload, ledger_dir=ledger_dir)
     action = str(norm.get("action") or "ignore")
     if action == "remember":
         remember_assistant_text(str(norm.get("session_id") or "default"), str(norm.get("text") or ""), ledger_dir=ledger_dir)
@@ -1234,6 +1275,11 @@ def dispatch_hook(
         ledger_dir=ledger_dir,
         enforce=enforce,
         stdin_text=json.dumps(norm.get("payload") or {}),
+        inquisition=inquisition,
+        inquisition_judge=inquisition_judge,
+        inquisition_judge_url=inquisition_judge_url,
+        inquisition_judge_model=inquisition_judge_model,
+        strict_verify=strict_verify,
     )
     return _format_result(eng, action, rc, alert, pre=bool(norm.get("pre")))
 

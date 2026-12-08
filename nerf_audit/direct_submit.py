@@ -443,6 +443,17 @@ def discover_local_harnesses(home: Path | None = None) -> dict[str, str]:
                     found[key] = str(path)
             except OSError:
                 pass
+    for gb_cand in (
+        base / ".config" / "Grok Bot" / "sand-client-persistence",
+        base / "Library" / "Application Support" / "Grok Bot" / "sand-client-persistence",
+    ):
+        if gb_cand.is_dir():
+            try:
+                if any(gb_cand.glob("*.blob")):
+                    found["grok_bot"] = str(gb_cand)
+                    break
+            except OSError:
+                pass
     return found
 
 

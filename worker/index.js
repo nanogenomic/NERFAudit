@@ -59,10 +59,12 @@ const ROUTES = {
 };
 
 export const OFFICIAL_CODE_TREE_SHA256 =
-  "34140e6951cbc3664a8ed009bed50748ec1b670bbc01648e792e824a0c7e9f70";
+  "f4dc7fc3536981378621cf148ef4429448bd78d305d4b539272ab372aaee4e78";
 
 export const ACCEPTED_CODE_TREE_SHA256S = new Set([
   OFFICIAL_CODE_TREE_SHA256,
+  // Cross-harness frustration audit initial release tree
+  "34140e6951cbc3664a8ed009bed50748ec1b670bbc01648e792e824a0c7e9f70",
   // Agent Novelty Index + prior-art anti-rebranding release tree
   "ea88e3c63e4c38ba34e17c4737323cdd9b60b4a9cd45af8baad548a69359ab54",
   // Anti-rebranding novelty-gate initial release tree

@@ -62,6 +62,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
     pi_p = args.pi or discovered.get("pi", "")
     hermes_p = args.hermes or discovered.get("hermes", "")
     grok_p = args.grok or discovered.get("grok", "")
+    grok_bot_p = args.grok_bot or discovered.get("grok_bot", "")
     summary = run_local_audit(
         claude_dir=Path(claude_p).expanduser() if claude_p else None,
         codex_dir=Path(codex_p).expanduser() if codex_p else None,
@@ -70,7 +71,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
         pi_dir=Path(pi_p).expanduser() if pi_p else None,
         hermes_path=Path(hermes_p).expanduser() if hermes_p else None,
         grok_dir=Path(grok_p).expanduser() if grok_p else None,
-        grok_bot_path=Path(args.grok_bot).expanduser() if args.grok_bot else None,
+        grok_bot_path=Path(grok_bot_p).expanduser() if grok_bot_p else None,
         out_dir=Path(args.out),
     )
     if discovered:
@@ -88,6 +89,7 @@ def cmd_frustration_audit(args: argparse.Namespace) -> int:
     pi_p = args.pi or discovered.get("pi", "")
     hermes_p = args.hermes or discovered.get("hermes", "")
     grok_p = args.grok or discovered.get("grok", "")
+    grok_bot_p = args.grok_bot or discovered.get("grok_bot", "")
     turns = extract_frustration_turns(
         claude_dir=Path(claude_p).expanduser() if claude_p else None,
         codex_dir=Path(codex_p).expanduser() if codex_p else None,
@@ -96,20 +98,14 @@ def cmd_frustration_audit(args: argparse.Namespace) -> int:
         pi_dir=Path(pi_p).expanduser() if pi_p else None,
         hermes_path=Path(hermes_p).expanduser() if hermes_p else None,
         grok_dir=Path(grok_p).expanduser() if grok_p else None,
+        grok_bot_path=Path(grok_bot_p).expanduser() if grok_bot_p else None,
     )
-    warnings: list[str] = []
-    if args.grok_bot:
-        gb_turns, _snaps, gb_warn = extract_all_local_turns(grok_bot_path=Path(args.grok_bot).expanduser())
-        turns.extend(gb_turns)
-        warnings.extend(gb_warn)
     res = annotate_and_summarize_frustration(
         turns,
         days=args.days if args.days and args.days > 0 else None,
         intervention_date_et=args.intervention_date or "",
         min_model_human_turns=max(1, int(args.min_model_turns)),
     )
-    if warnings:
-        res["warnings"] = warnings
     if discovered:
         res["auto_discovered_harnesses"] = sorted(discovered.keys())
     if args.out:
@@ -502,13 +498,42 @@ def cmd_hook_edit(args: argparse.Namespace) -> int:
 
 def cmd_hook_stop(args: argparse.Namespace) -> int:
     ledger_dir = Path(args.ledger_dir) if args.ledger_dir else None
+    inquisition = False if getattr(args, "no_inquisition", False) else None
     if args.session or args.response:
         res = check_tool_ledger_stop(args.session or "default", args.response or "", ledger_dir=ledger_dir)
+        if res["passed"] and inquisition is not False:
+            from .stop_inquisition import run_stop_inquisition
+
+            inq = run_stop_inquisition(
+                session_id=args.session or "default",
+                response_text=args.response or "",
+                user_text=getattr(args, "user_prompt", "") or "",
+                cwd=getattr(args, "cwd", "") or None,
+                ledger_summary=res,
+                ledger_dir=ledger_dir,
+                judge=getattr(args, "inquisition_judge", "") or "",
+                judge_url=getattr(args, "inquisition_judge_url", "") or "",
+                judge_model=getattr(args, "inquisition_judge_model", "") or "",
+                require_verify_after_edit=bool(getattr(args, "strict_verify", False)),
+            )
+            res["inquisition"] = inq
+            if not inq["passed"]:
+                res["passed"] = False
+                res["blocking"].extend(inq["blocking"])
         print(json.dumps(res, indent=2))
         if res["passed"] or args.warn_only:
             return 0
         return 2
-    rc, alert = handle_hook_stdin("stop", ledger_dir=ledger_dir, enforce=not args.warn_only)
+    rc, alert = handle_hook_stdin(
+        "stop",
+        ledger_dir=ledger_dir,
+        enforce=not args.warn_only,
+        inquisition=inquisition,
+        inquisition_judge=getattr(args, "inquisition_judge", "") or "",
+        inquisition_judge_url=getattr(args, "inquisition_judge_url", "") or "",
+        inquisition_judge_model=getattr(args, "inquisition_judge_model", "") or "",
+        strict_verify=bool(getattr(args, "strict_verify", False)),
+    )
     if alert:
         print(alert, file=sys.stderr)
     return rc
@@ -557,12 +582,84 @@ def cmd_install_hooks(args: argparse.Namespace) -> int:
 def cmd_hook_dispatch(args: argparse.Namespace) -> int:
     raw = sys.stdin.read()
     ledger = Path(args.ledger_dir) if args.ledger_dir else None
-    rc, out, err = dispatch_hook(args.engine, raw, ledger_dir=ledger, enforce=not args.warn_only)
+    inquisition = False if getattr(args, "no_inquisition", False) else None
+    rc, out, err = dispatch_hook(
+        args.engine,
+        raw,
+        ledger_dir=ledger,
+        enforce=not args.warn_only,
+        inquisition=inquisition,
+        inquisition_judge=getattr(args, "inquisition_judge", "") or "",
+        inquisition_judge_url=getattr(args, "inquisition_judge_url", "") or "",
+        inquisition_judge_model=getattr(args, "inquisition_judge_model", "") or "",
+        strict_verify=bool(getattr(args, "strict_verify", False)),
+    )
     if out:
         sys.stdout.write(out)
     if err:
         sys.stderr.write(err if err.endswith("\n") else err + "\n")
     return rc
+
+
+def cmd_stop_inquisition(args: argparse.Namespace) -> int:
+    from .stop_inquisition import backtest_stop_inquisition, run_stop_inquisition
+
+    if getattr(args, "backtest", False):
+        discovered = discover_local_harnesses() if getattr(args, "auto", False) else {}
+        turns = extract_frustration_turns(
+            claude_dir=Path(args.claude or discovered.get("claude", "")).expanduser() if (args.claude or discovered.get("claude")) else None,
+            codex_dir=Path(args.codex or discovered.get("codex", "")).expanduser() if (args.codex or discovered.get("codex")) else None,
+            agy_dir=Path(args.agy or discovered.get("agy", "")).expanduser() if (args.agy or discovered.get("agy")) else None,
+            agy_cli_dir=Path(args.agy_cli or discovered.get("agy_cli", "")).expanduser() if (args.agy_cli or discovered.get("agy_cli")) else None,
+            pi_dir=Path(args.pi or discovered.get("pi", "")).expanduser() if (args.pi or discovered.get("pi")) else None,
+            hermes_path=Path(args.hermes or discovered.get("hermes", "")).expanduser() if (args.hermes or discovered.get("hermes")) else None,
+            grok_dir=Path(args.grok or discovered.get("grok", "")).expanduser() if (args.grok or discovered.get("grok")) else None,
+            grok_bot_path=Path(args.grok_bot or discovered.get("grok_bot", "")).expanduser() if (args.grok_bot or discovered.get("grok_bot")) else None,
+        )
+        rep = backtest_stop_inquisition(turns, days=args.days if args.days and args.days > 0 else None)
+        if args.out:
+            out_p = Path(args.out).expanduser()
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    ledger_dir = Path(args.ledger_dir) if args.ledger_dir else None
+    if args.engine:
+        raw = sys.stdin.read()
+        rc, out, err = dispatch_hook(
+            args.engine,
+            raw,
+            ledger_dir=ledger_dir,
+            enforce=not args.warn_only,
+            inquisition=True,
+            inquisition_judge=args.judge or "",
+            inquisition_judge_url=args.judge_url or "",
+            inquisition_judge_model=args.judge_model or "",
+            strict_verify=bool(args.strict_verify),
+        )
+        if out:
+            sys.stdout.write(out)
+        if err:
+            sys.stderr.write(err if err.endswith("\n") else err + "\n")
+        return rc
+
+    res = run_stop_inquisition(
+        session_id=args.session or "default",
+        response_text=args.response or "",
+        user_text=args.user_prompt or "",
+        transcript_path=args.transcript or None,
+        cwd=args.cwd or None,
+        ledger_dir=ledger_dir,
+        judge=args.judge or "none",
+        judge_url=args.judge_url or "",
+        judge_model=args.judge_model or "",
+        require_verify_after_edit=bool(args.strict_verify),
+    )
+    print(json.dumps(res, indent=2))
+    if res["passed"] or args.warn_only:
+        return 0
+    return 2
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -1017,10 +1114,17 @@ def main(argv: list[str] | None = None) -> int:
     p8.add_argument("--warn-only", action="store_true", help="Report findings without exiting non-zero")
     p8.set_defaults(func=cmd_hook_edit)
 
-    p9 = sub.add_parser("hook-stop", help="Zero-token tool-ledger stop gate checking completion claims against recorded exit codes")
+    p9 = sub.add_parser("hook-stop", help="Zero-token tool-ledger + 3-tier end-turn stoppage inquisition gate before completion")
     p9.add_argument("--session", default="", help="Session ID for direct mode (omit to read hook JSON from stdin)")
     p9.add_argument("--response", default="", help="Closing assistant response text for direct mode")
+    p9.add_argument("--user-prompt", default="", help="Optional incoming user prompt text for intent separation")
+    p9.add_argument("--cwd", default="", help="Optional workspace directory for .nerfaudit-goal.json / git state diff")
     p9.add_argument("--ledger-dir", default="", help="Optional per-session tool ledger directory")
+    p9.add_argument("--no-inquisition", action="store_true", help="Disable 3-tier stoppage inquisition (run tool-ledger check only)")
+    p9.add_argument("--inquisition-judge", default="", help="Optional Tier-2 semantic judge mode (none|local|openai)")
+    p9.add_argument("--inquisition-judge-url", default="", help="Optional OpenAI-compatible chat completions URL for Tier-2 judge")
+    p9.add_argument("--inquisition-judge-model", default="", help="Optional model id for Tier-2 semantic judge")
+    p9.add_argument("--strict-verify", action="store_true", help="Block stops after code edits without post-edit test execution")
     p9.add_argument("--warn-only", action="store_true", help="Report findings without exiting non-zero")
     p9.set_defaults(func=cmd_hook_stop)
 
@@ -1042,9 +1146,14 @@ def main(argv: list[str] | None = None) -> int:
     p11.add_argument("--home", default="", help="Home directory override for user-scope config and engine detection")
     p11.set_defaults(func=cmd_install_hooks)
 
-    p11b = sub.add_parser("hook-dispatch", help="Normalize one engine hook payload from stdin and run the edit or stop gate")
+    p11b = sub.add_parser("hook-dispatch", help="Normalize one engine hook payload from stdin and run the edit or 3-tier stop inquisition gate")
     p11b.add_argument("--engine", required=True, help="Engine id: codex, gemini, agy, cursor, opencode, omp, cline, copilot, amp")
     p11b.add_argument("--ledger-dir", default="", help="Per-session tool ledger directory")
+    p11b.add_argument("--no-inquisition", action="store_true", help="Disable 3-tier stoppage inquisition on Stop events")
+    p11b.add_argument("--inquisition-judge", default="", help="Optional Tier-2 semantic judge mode (none|local|openai)")
+    p11b.add_argument("--inquisition-judge-url", default="", help="Optional OpenAI-compatible chat completions URL for Tier-2 judge")
+    p11b.add_argument("--inquisition-judge-model", default="", help="Optional model id for Tier-2 semantic judge")
+    p11b.add_argument("--strict-verify", action="store_true", help="Block stops after code edits without post-edit test execution")
     p11b.add_argument("--warn-only", action="store_true", help="Report findings without a blocking result")
     p11b.set_defaults(func=cmd_hook_dispatch)
 
@@ -1338,6 +1447,36 @@ def main(argv: list[str] | None = None) -> int:
     p30.add_argument("--min-model-turns", type=int, default=20, help="Minimum human turns to list a model separately")
     p30.add_argument("--out", default="", help="Optional path to write zero-PII aggregate JSON report")
     p30.set_defaults(func=cmd_frustration_audit)
+
+    p31 = sub.add_parser(
+        "stop-inquisition",
+        help="3-tier End-Turn Stoppage Inquisition gate (live Stop audit or zero-lookahead transcript backtest)",
+    )
+    p31.add_argument("--engine", default="", help="Optional engine id for stdin hook mode (agy, claude, codex, gemini, cursor, copilot, cline, omp, amp)")
+    p31.add_argument("--session", default="", help="Session ID for direct single-turn audit mode")
+    p31.add_argument("--user-prompt", default="", help="Incoming user prompt text for intent classification")
+    p31.add_argument("--response", default="", help="Draft closing assistant reply text to audit before completion")
+    p31.add_argument("--transcript", default="", help="Optional JSONL session transcript path")
+    p31.add_argument("--cwd", default="", help="Optional workspace directory for .nerfaudit-goal.json / git state diff")
+    p31.add_argument("--ledger-dir", default="", help="Optional per-session tool ledger directory")
+    p31.add_argument("--judge", default="none", help="Optional Tier-2 semantic Goal-vs-Diff judge mode (none|local|openai)")
+    p31.add_argument("--judge-url", default="", help="Optional OpenAI-compatible chat completions URL for Tier-2 judge")
+    p31.add_argument("--judge-model", default="", help="Optional model id for Tier-2 semantic judge")
+    p31.add_argument("--strict-verify", action="store_true", help="Block stops after code edits without post-edit test execution")
+    p31.add_argument("--warn-only", action="store_true", help="Report verdict without blocking exit code")
+    p31.add_argument("--backtest", action="store_true", help="Empirically backtest zero-lookahead stoppage predictability on local transcripts")
+    p31.add_argument("--auto", action="store_true", help="Auto-discover local harnesses for --backtest")
+    p31.add_argument("--claude", default="")
+    p31.add_argument("--codex", default="")
+    p31.add_argument("--agy", default="")
+    p31.add_argument("--agy-cli", default="")
+    p31.add_argument("--pi", default="")
+    p31.add_argument("--hermes", default="")
+    p31.add_argument("--grok", default="")
+    p31.add_argument("--grok-bot", default="")
+    p31.add_argument("--days", type=int, default=0, help="Restrict --backtest to recent N days (0 = full history)")
+    p31.add_argument("--out", default="", help="Optional JSON output path for --backtest")
+    p31.set_defaults(func=cmd_stop_inquisition)
 
     args = ap.parse_args(argv)
     return int(args.func(args))

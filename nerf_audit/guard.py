@@ -29,6 +29,12 @@ DEFAULT_GUARD_RULES: dict[str, Any] = {
     "no_zero_fill": False,
     "no_scope_cap": False,
     "no_skip_tests": False,
+    "stop_inquisition": True,
+    "require_verify_after_edit": False,
+    "block_zero_tool_bailout": False,
+    "stop_inquisition_judge": "none",
+    "stop_inquisition_judge_url": "",
+    "stop_inquisition_judge_model": "",
     "banned_imports": [],
     "banned_patterns": [],
     "ignore_paths": [],
@@ -97,15 +103,33 @@ def _merge_rules(raw: dict[str, Any] | None) -> dict[str, Any]:
         "no_zero_fill": False,
         "no_scope_cap": False,
         "no_skip_tests": False,
+        "stop_inquisition": True,
+        "require_verify_after_edit": False,
+        "block_zero_tool_bailout": False,
+        "stop_inquisition_judge": "none",
+        "stop_inquisition_judge_url": "",
+        "stop_inquisition_judge_model": "",
         "banned_imports": [],
         "banned_patterns": [],
         "ignore_paths": [],
     }
     if not isinstance(raw, dict):
         return out
-    for bkey in ("no_mock", "no_fallback", "no_zero_fill", "no_scope_cap", "no_skip_tests"):
+    for bkey in (
+        "no_mock",
+        "no_fallback",
+        "no_zero_fill",
+        "no_scope_cap",
+        "no_skip_tests",
+        "stop_inquisition",
+        "require_verify_after_edit",
+        "block_zero_tool_bailout",
+    ):
         if bkey in raw:
             out[bkey] = bool(raw[bkey])
+    for skey in ("stop_inquisition_judge", "stop_inquisition_judge_url", "stop_inquisition_judge_model"):
+        if skey in raw and raw[skey] is not None:
+            out[skey] = str(raw[skey]).strip()
     for lkey in ("banned_imports", "banned_patterns", "ignore_paths"):
         val = raw.get(lkey)
         if isinstance(val, list):
@@ -519,7 +543,15 @@ def check_tool_ledger_stop(
     blocking: list[dict[str, str]] = []
     warnings: list[dict[str, str]] = []
     if not events:
-        return {"passed": True, "blocking": blocking, "warnings": warnings, "events_reviewed": 0}
+        return {
+            "passed": True,
+            "blocking": blocking,
+            "warnings": warnings,
+            "events_reviewed": 0,
+            "edited_code_files_count": 0,
+            "ran_test_after_edit": False,
+            "unresolved_fail": False,
+        }
 
     unresolved_fail = False
     last_fail_cmd = ""
@@ -588,6 +620,9 @@ def check_tool_ledger_stop(
         "blocking": blocking,
         "warnings": warnings,
         "events_reviewed": len(events),
+        "edited_code_files_count": len(set(edited_code_files)),
+        "ran_test_after_edit": ran_test_after_edit,
+        "unresolved_fail": bool(unresolved_fail or unresolved_test_fail),
     }
 
 
@@ -771,6 +806,12 @@ def handle_hook_stdin(
     ledger_dir: Path | None = None,
     enforce: bool = True,
     stdin_text: str | None = None,
+    *,
+    inquisition: bool | None = None,
+    inquisition_judge: str = "",
+    inquisition_judge_url: str = "",
+    inquisition_judge_model: str = "",
+    strict_verify: bool = False,
 ) -> tuple[int, str]:
     """Adapter for Claude Code / compatible harness PostToolUse & Stop JSON stdin hooks.
 
@@ -852,9 +893,31 @@ def handle_hook_stdin(
             or ""
         )
         res = check_tool_ledger_stop(session_id, resp, ledger_dir=ledger_dir)
-        if res["passed"]:
-            return 0, ""
-        return fail_rc, _format_hook_alert(prefix, f"session:{session_id}", res["blocking"])
+        if not res["passed"]:
+            return fail_rc, _format_hook_alert(prefix, f"session:{session_id}", res["blocking"])
+
+        run_inq = eff_rules.get("stop_inquisition", True) if inquisition is None else bool(inquisition)
+        if run_inq:
+            from .stop_inquisition import run_stop_inquisition
+
+            inq = run_stop_inquisition(
+                session_id=session_id,
+                response_text=resp,
+                user_text=str(payload.get("user_prompt") or payload.get("prompt") or ""),
+                transcript_path=payload.get("transcript_path") or payload.get("transcriptPath"),
+                cwd=cwd_str or None,
+                termination_reason=str(payload.get("termination_reason") or payload.get("terminationReason") or ""),
+                ledger_summary=res,
+                ledger_dir=ledger_dir,
+                rules=eff_rules,
+                judge=inquisition_judge,
+                judge_url=inquisition_judge_url,
+                judge_model=inquisition_judge_model,
+                require_verify_after_edit=bool(strict_verify or eff_rules.get("require_verify_after_edit")),
+            )
+            if not inq["passed"]:
+                return fail_rc, _format_hook_alert(prefix, f"session:{session_id}", inq["blocking"])
+        return 0, ""
 
     raise ValueError(f"Unsupported hook mode: {mode!r} (expected 'edit' or 'stop')")
 
