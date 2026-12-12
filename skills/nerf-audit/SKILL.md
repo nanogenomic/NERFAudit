@@ -31,7 +31,11 @@ Use this skill whenever asked to audit coding-agent logs (Claude Code, OpenAI Co
    - Distinguish benign/honest errors from unwired/sloppy code, claiming done after failing tools, and deliberate test tampering or defying explicit bans (see `docs/ACCOUNTABILITY_AND_TORT_STANDARDS.md` for the formal documentary rubric).
 6. **Zero-Leak Public Release Discipline:** Before publishing any public casebook, chart, telemetry bundle, or social thread, run `nerf-audit privacy-check` confirming zero emails, internal IPs, local paths, customer/partner names, proprietary target names, or secrets.
 
-## Reproducible CLI Workflow (`v1.1.0`)
+## Review assignment and progress claims
+
+Read the actual handoff and corrections. Identify the requested subject, prescribed methods, and acceptance measurements. Review the `workflow` counts in the ordinary audit and the referenced turns under `workflow_review`. Use a local `--workflow-spec` to distinguish subjects. Compare the first reported success with any later caveat and check for earlier acknowledgment and disclosure. With independent work records, use `nerf-audit workflow-audit` to distinguish execution, dispatch and review. Keep the source material private. See [workflow review](../../docs/WORKFLOW_REVIEW.md) for the format, coverage limits and return codes.
+
+## Reproducible CLI Workflow (`v1.3.0`)
 
 ```bash
 # 1. Verify full unmocked test suite

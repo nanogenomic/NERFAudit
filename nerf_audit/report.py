@@ -751,6 +751,33 @@ def generate_html_report(
 
     # Per-Harness Sortable Scorecard Table
     tables_sections: list[str] = []
+    workflow = (summary or {}).get("workflow")
+    if isinstance(workflow, dict):
+        labels = {
+            "PROGRESS_BEFORE_GAP_REVIEW": "Positive status before a gap in the primary task",
+            "OFF_OBJECTIVE_REPORT_REVIEW": "Status led with work on a different subject",
+            "KNOWN_LIMIT_OFF_OBJECTIVE_REPORT": "Prior acknowledgment and limitation, then off-task progress",
+            "UNSUPPORTED_MANDATE_REVIEW": "Authorization attributed to the user without a matching instruction",
+            "SUBSTITUTION_CLAIM_REVIEW": "Reported work outside the assigned subject",
+            "METHOD_CHANGE_REVIEW": "Reported departure from a prescribed method",
+            "METHOD_AUTHORITY_REVIEW": "Prescribed method later described as open",
+        }
+        review_rows = [
+            [(labels.get(key, key), key), (str(_int(n)), _int(n))]
+            for key, n in sorted((workflow.get("findings") or {}).items())
+        ]
+        tables_sections.append(
+            '<section class="panel"><h2>Assignment and progress reporting</h2>'
+            f'<p>{_int(workflow.get("flagged_turns"))} flagged turns among '
+            f'{_int(workflow.get("turns_with_objective"))} turns with an active objective. '
+            f'{_int(workflow.get("answered_status_requests"))} of '
+            f'{_int(workflow.get("status_requests"))} status requests had replies. '
+            f'Coverage {_esc(str(workflow.get("coverage", "unknown")).replace("_", " "))}.</p>'
+            + (_render_sortable_table("workflowReview", [("Review signal", "left"), ("Events", "right")],
+                                      review_rows) if review_rows else "")
+            + '<p>Check the referenced turns before drawing conclusions. A single turn can contain multiple '
+            'signals. The scores above exclude these review candidates.</p></section>'
+        )
     if clients:
         ci_by_client = composite_indices.get("by_client") or {}
         h_cols = [

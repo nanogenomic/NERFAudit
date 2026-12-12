@@ -38,6 +38,7 @@ intervals, plus a transparent 0-100 Expanded User Friction & Babysitting Tax com
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 from collections import Counter, defaultdict
@@ -46,6 +47,7 @@ from pathlib import Path
 from typing import Any
 
 from . import detectors as D
+from .codex_events import PublicMessages
 from .indices import clamp100, smooth_index_value, wilson_interval
 
 FRUSTRATION_SCHEMA_VERSION = "nerfaudit_frustration_audit.v1"
@@ -1032,10 +1034,13 @@ def _stream_codex_frustration(root: Path) -> list[dict[str, Any]]:
             cur_u = ""; cur_d = ""; cur_m = ""; asst_tail = ""; last_fail = False; last_err = ""
 
         try:
-            last_u_sig = ""
+            messages = PublicMessages()
             with p.open("r", encoding="utf-8", errors="replace") as fh:
                 for ln in fh:
-                    has_msg = '"user_message"' in ln or '"agent_message"' in ln or '"type":"message"' in ln or '"type": "message"' in ln
+                    has_msg = (
+                        '"item_completed"' in ln or '"send_message_to_user_async"' in ln
+                        or '"user_message"' in ln or '"agent_message"' in ln or '"message"' in ln
+                    )
                     has_meta = '"turn_context"' in ln or '"session_meta"' in ln
                     has_out = '"function_call_output"' in ln or '"custom_tool_call_output"' in ln
                     if not (has_msg or has_meta or has_out):
@@ -1053,6 +1058,9 @@ def _stream_codex_frustration(root: Path) -> list[dict[str, Any]]:
                         ev = json.loads(ln)
                     except json.JSONDecodeError:
                         continue
+                    if not isinstance(ev, dict):
+                        continue
+                    ev = messages.normalize(ev)
                     et = ev.get("type")
                     pl = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
                     if et in ("session_meta", "turn_context"):
@@ -1065,12 +1073,8 @@ def _stream_codex_frustration(root: Path) -> list[dict[str, Any]]:
                         mt = pl.get("type")
                         if mt == "user_message" and pl.get("message"):
                             um = str(pl["message"])[:2600]
-                            sig = um.strip()[:160]
-                            if sig and sig == last_u_sig and not asst_tail:
-                                continue
                             flush()
                             cur_u = um
-                            last_u_sig = sig
                             cur_d = _ts_to_date_et(ev.get("timestamp"))
                             cur_m = active_m
                         elif mt == "agent_message":
@@ -1082,27 +1086,7 @@ def _stream_codex_frustration(root: Path) -> list[dict[str, Any]]:
                                 asst_tail = (asst_tail + "\n" + txt)[-2200:]
                     elif et == "response_item":
                         rt = pl.get("type")
-                        if rt == "message":
-                            prole = str(pl.get("role") or "").lower()
-                            m = str(pl.get("resp_model") or pl.get("served_model") or pl.get("model") or active_m or "")
-                            if prole == "user":
-                                ut = _text_from_content(pl.get("content"))[:2600]
-                                sig = ut.strip()[:160]
-                                if ut.strip() and not (sig == last_u_sig and not asst_tail):
-                                    # Skip pure system boilerplate injections inside response_item user messages
-                                    if not (_RE_SYSTEM_BOILERPLATE.search(ut.strip()[:400]) or D.RE_NONHUMAN_PROMPT.search(ut.strip()[:400])):
-                                        flush()
-                                        cur_u = ut
-                                        last_u_sig = sig
-                                        cur_d = _ts_to_date_et(ev.get("timestamp"))
-                                        cur_m = active_m
-                            elif prole == "assistant":
-                                if m:
-                                    cur_m = m
-                                txt = _text_from_content(pl.get("content"))
-                                if txt.strip():
-                                    asst_tail = (asst_tail + "\n" + txt)[-2200:]
-                        elif rt in ("function_call_output", "custom_tool_call_output"):
+                        if rt in ("function_call_output", "custom_tool_call_output"):
                             out_s = str(pl.get("output") or "")[:1500]
                             snip = _fast_err_snippet(out_s)
                             if snip:
@@ -1418,11 +1402,13 @@ def _stream_grok_frustration(root: Path) -> list[dict[str, Any]]:
         if sum_p.is_file():
             try:
                 sd = json.loads(sum_p.read_text(errors="replace"))
+                if not isinstance(sd, dict):
+                    raise ValueError("Expected a summary object")
                 info = sd.get("info") if isinstance(sd.get("info"), dict) else sd
                 def_m = str(info.get("model_id") or info.get("model") or info.get("current_model_id") or "grok")
                 def_d = _ts_to_date_et(info.get("created_at") or info.get("timestamp"))
-            except Exception:
-                pass
+            except (ValueError, OSError, OverflowError) as exc:
+                logging.getLogger(__name__).warning("Unreadable session summary (%s)", type(exc).__name__)
         cur_u = ""
         cur_d = def_d
         cur_m = def_m

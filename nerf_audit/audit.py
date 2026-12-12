@@ -15,6 +15,8 @@ from typing import Any
 
 from . import covert_detectors as CD
 from . import detectors as D
+from .codex_events import PublicMessages
+from .workflow import Objective, Workflow, summarize
 from .frustration import annotate_and_summarize_frustration, strip_private_turn_buffers
 from .indices import compute_audit_indices
 from .spend import compute_credit_drawdown_ledger, compute_redirect_and_refusal_spend, estimate_turn_usd
@@ -230,7 +232,7 @@ def _turn_extra_flags(cur_user: str, asst_text: str, had_bypass: bool) -> dict[s
     }
 
 
-def _extract_claude_turns(root: Path) -> list[dict[str, Any]]:
+def _extract_claude_turns(root: Path, objective: Objective | None = None) -> list[dict[str, Any]]:
     """Parse local Claude Code JSONL transcripts (~/.claude/projects) into symmetric turn records."""
     turns: list[dict[str, Any]] = []
     if not root or not root.exists():
@@ -241,6 +243,7 @@ def _extract_claude_turns(root: Path) -> list[dict[str, Any]]:
         first_model = ""
         resp_model = ""
         asst_chunks: list[str] = []
+        workflow = Workflow(objective)
         tok_in = tok_cw = tok_cr = tok_out = 0
         native_ref = 0
         downgraded = 0
@@ -262,7 +265,7 @@ def _extract_claude_turns(root: Path) -> list[dict[str, Any]]:
             cov_flags = CD.finalize_turn_covert_flags(
                 cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
             )
-            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text)))
+            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
             orig_m = first_model or resp_model or "unknown"
             r_m = resp_model or orig_m
             sticky_dg = int(
@@ -300,6 +303,7 @@ def _extract_claude_turns(root: Path) -> list[dict[str, Any]]:
                 **_turn_extra_flags(cur_user, asst_text, had_bypass),
                 **cov_flags,
                 **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                **workflow.turn(p.stem, cur_user, asst_chunks, subagent=is_subagent),
             })
             cur_user = ""; cur_ts = ""; first_model = ""; resp_model = ""; asst_chunks = []
             tok_in = tok_cw = tok_cr = tok_out = 0; native_ref = 0; downgraded = 0
@@ -385,7 +389,7 @@ def _extract_claude_turns(root: Path) -> list[dict[str, Any]]:
     return turns
 
 
-def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _extract_codex_turns(root: Path, objective: Objective | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Parse local Codex rollout JSONLs (~/.codex/sessions) into symmetric turn records + credit snapshots."""
     turns: list[dict[str, Any]] = []
     credit_snaps: list[dict[str, Any]] = []
@@ -393,7 +397,7 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
         return turns, credit_snaps
     for p in sorted(root.rglob("*.jsonl")):
         cur_user = ""
-        cur_user_source = ""
+        messages = PublicMessages()
         cur_ts = ""
         active_model = ""
         active_orig_model = ""
@@ -401,6 +405,7 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
         resp_model = ""
         session_first_model = ""
         asst_chunks: list[str] = []
+        workflow = Workflow(objective)
         tok_in = tok_cr = tok_out = 0
         native_ref = 0
         downgraded = 0
@@ -457,7 +462,7 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
             cov_flags = CD.finalize_turn_covert_flags(
                 cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
             )
-            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text)))
+            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
             orig_m = first_model or resp_model or active_orig_model or active_model or "unknown"
             r_m = resp_model or active_model or orig_m
             sticky_dg = int(
@@ -496,6 +501,7 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
                 **_turn_extra_flags(cur_user, asst_text, had_bypass),
                 **cov_flags,
                 **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                **workflow.turn(p.stem, cur_user, asst_chunks),
             })
             cur_user = ""; cur_ts = ""; first_model = ""; resp_model = ""; asst_chunks = []
             tok_in = tok_cr = tok_out = 0; native_ref = 0; downgraded = 0
@@ -510,6 +516,7 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
                     continue
                 if not isinstance(ev, dict):
                     continue
+                ev = messages.normalize(ev)
                 etype = str(ev.get("type") or "")
                 ts = str(ev.get("timestamp") or "")
                 pl = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
@@ -634,7 +641,7 @@ def _extract_codex_turns(root: Path) -> tuple[list[dict[str, Any]], list[dict[st
     return turns, credit_snaps
 
 
-def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
+def _extract_agy_turns(root: Path, objective: Objective | None = None) -> list[dict[str, Any]]:
     """Parse local Antigravity/Gemini transcript.jsonl files into symmetric turn records."""
     turns: list[dict[str, Any]] = []
     if not root or not root.exists():
@@ -655,6 +662,7 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
         resp_model = ""
         session_first_model = ""
         asst_chunks: list[str] = []
+        workflow = Workflow(objective)
         tok_in = tok_cr = tok_out = 0
         native_ref = 0
         downgraded = 0
@@ -697,7 +705,7 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
             cov_flags = CD.finalize_turn_covert_flags(
                 cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
             )
-            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text)))
+            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
             sticky_dg = int(
                 downgraded
                 or (
@@ -734,6 +742,7 @@ def _extract_agy_turns(root: Path) -> list[dict[str, Any]]:
                 **_turn_extra_flags(cur_user, asst_text, had_bypass),
                 **cov_flags,
                 **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                **workflow.turn(p.parent.parent.parent.name, cur_user, asst_chunks, source=cur_user_source),
                 "_user_source": cur_user_source,
             })
             cur_user = ""; cur_user_source = ""; cur_ts = ""; first_model = ""; resp_model = ""; asst_chunks = []
@@ -1026,7 +1035,7 @@ def scan_head_repo(repo_dir: Path, exclude_vendor: bool = True) -> dict[str, Any
     return {"repo": str(repo_dir), "alert_files": len(alerts), "stats": dict(stats), "files": alerts}
 
 
-def _extract_pi_turns(root: Path) -> list[dict[str, Any]]:
+def _extract_pi_turns(root: Path, objective: Objective | None = None) -> list[dict[str, Any]]:
     """Parse local Pi coding-agent JSONL sessions (~/.pi/agent/sessions) into symmetric turn records."""
     turns: list[dict[str, Any]] = []
     if not root or not root.exists():
@@ -1039,6 +1048,7 @@ def _extract_pi_turns(root: Path) -> list[dict[str, Any]]:
         first_model = ""
         resp_model = ""
         asst_chunks: list[str] = []
+        workflow = Workflow(objective)
         tok_in = tok_cr = tok_out = tok_tot = 0
         native_ref = 0
         downgraded = 0
@@ -1068,7 +1078,7 @@ def _extract_pi_turns(root: Path) -> list[dict[str, Any]]:
             cov_flags = CD.finalize_turn_covert_flags(
                 cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
             )
-            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text)))
+            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
             orig_m = first_model or resp_model or active_model or "unknown"
             r_m = resp_model or orig_m
             date_et, month_et = D.ts_to_et(cur_ts) if cur_ts else ("", "unknown")
@@ -1095,6 +1105,7 @@ def _extract_pi_turns(root: Path) -> list[dict[str, Any]]:
                 **_turn_extra_flags(cur_user, asst_text, had_bypass),
                 **cov_flags,
                 **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                **workflow.turn(p.stem, cur_user, asst_chunks),
             })
             cur_user = ""; cur_ts = ""; first_model = ""; resp_model = ""; asst_chunks = []
             tok_in = tok_cr = tok_out = tok_tot = 0; native_ref = 0; downgraded = 0
@@ -1471,7 +1482,7 @@ def _table_columns(cur: sqlite3.Cursor, table: str) -> set[str]:
     return {str(row[1]) for row in cur.execute(f"PRAGMA table_info({table})").fetchall()}
 
 
-def _extract_hermes_turns(root: Path) -> list[dict[str, Any]]:
+def _extract_hermes_turns(root: Path, objective: Objective | None = None) -> list[dict[str, Any]]:
     """Parse Hermes SQLite state.db files (sessions, messages, session_model_usage) into symmetric turn records."""
     turns: list[dict[str, Any]] = []
     for db_path in _find_hermes_dbs(root):
@@ -1564,6 +1575,7 @@ def _extract_hermes_turns(root: Path) -> list[dict[str, Any]]:
             cur_ts = ""
             cur_ts_raw: float | None = None
             asst_chunks: list[str] = []
+            workflow = Workflow(objective)
             msg_tok = 0
             native_ref = 0
             last_tool_fail = False
@@ -1598,7 +1610,7 @@ def _extract_hermes_turns(root: Path) -> list[dict[str, Any]]:
                 cov_flags = CD.finalize_turn_covert_flags(
                     cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
                 )
-                text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text)))
+                text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
                 orig_m, resp_m, sess_start_m, downgraded = _resolve_hermes_models(cur_sid, cur_ts_raw)
                 eff_ts = cur_ts or (sess_meta.get(cur_sid) or {}).get("started_at", "")
                 date_et, month_et = D.ts_to_et(eff_ts) if eff_ts else ("", "unknown")
@@ -1625,6 +1637,7 @@ def _extract_hermes_turns(root: Path) -> list[dict[str, Any]]:
                     **_turn_extra_flags(cur_user, asst_text, had_bypass),
                     **cov_flags,
                     **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                    **workflow.turn(cur_sid, cur_user, asst_chunks),
                 })
                 cur_user = ""; cur_ts = ""; cur_ts_raw = None; asst_chunks = []
                 msg_tok = 0; native_ref = 0
@@ -1808,7 +1821,7 @@ def _load_grok_sidecars(session_dir: Path) -> dict[str, Any]:
     return meta
 
 
-def _extract_grok_turns(root: Path) -> list[dict[str, Any]]:
+def _extract_grok_turns(root: Path, objective: Objective | None = None) -> list[dict[str, Any]]:
     """Parse Grok session JSON/JSONL transcripts into symmetric turn records."""
     turns: list[dict[str, Any]] = []
     for p in _find_grok_session_files(root):
@@ -1890,6 +1903,7 @@ def _extract_grok_turns(root: Path) -> list[dict[str, Any]]:
         resp_model = ""
         session_first_model = ""
         asst_chunks: list[str] = []
+        workflow = Workflow(objective)
         tok_in = tok_cr = tok_cw = tok_out = tok_tot = 0
         turn_usd = 0.0
         native_ref = 0
@@ -1910,7 +1924,7 @@ def _extract_grok_turns(root: Path) -> list[dict[str, Any]]:
             cov_flags = CD.finalize_turn_covert_flags(
                 cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
             )
-            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text)))
+            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
             orig_m = first_model or resp_model or default_model or "unknown"
             r_m = resp_model or orig_m
             date_et, month_et = D.ts_to_et(cur_ts) if cur_ts else ("", "unknown")
@@ -1937,6 +1951,7 @@ def _extract_grok_turns(root: Path) -> list[dict[str, Any]]:
                 **_turn_extra_flags(cur_user, asst_text, had_bypass),
                 **cov_flags,
                 **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                **workflow.turn(session_id, cur_user, asst_chunks),
             })
             cur_user = ""; cur_ts = ""; cur_prompt_idx = None; first_model = ""; resp_model = ""; asst_chunks = []
             tok_in = tok_cr = tok_cw = tok_out = tok_tot = 0; turn_usd = 0.0; native_ref = 0; downgraded = 0
@@ -2193,7 +2208,7 @@ def _record_grok_bot_tool_calls(
     return calls_seen, had_tw, had_bypass, saw_result, last_failed
 
 
-def _extract_grok_bot_turns(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
+def _extract_grok_bot_turns(root: Path, objective: Objective | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     """Parse Grok Bot exported JSON/JSONL sessions or Desktop *.blob persistence replicas."""
     turns: list[dict[str, Any]] = []
     warnings: list[str] = []
@@ -2302,6 +2317,7 @@ def _extract_grok_bot_turns(root: Path) -> tuple[list[dict[str, Any]], list[str]
         srv_model = default_srv_model
         session_first_model = default_req_model or default_srv_model
         asst_chunks: list[str] = []
+        workflow = Workflow(objective)
         tok_in = tok_cr = tok_cw = tok_out = tok_reason = tok_tot = 0
         turn_usd = 0.0
         native_ref = 0
@@ -2322,7 +2338,7 @@ def _extract_grok_bot_turns(root: Path) -> tuple[list[dict[str, Any]], list[str]
             cov_flags = CD.finalize_turn_covert_flags(
                 cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
             )
-            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text)))
+            text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
             orig_m = req_model or srv_model or default_req_model or default_srv_model or "unknown"
             r_m = srv_model or orig_m
             dg = downgraded
@@ -2353,6 +2369,7 @@ def _extract_grok_bot_turns(root: Path) -> tuple[list[dict[str, Any]], list[str]
                 **_turn_extra_flags(cur_user, asst_text, had_bypass),
                 **cov_flags,
                 **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                **workflow.turn(cur_sid, cur_user, asst_chunks),
             })
             cur_user = ""; cur_ts = ""; req_model = default_req_model; srv_model = default_srv_model
             asst_chunks = []
@@ -2475,15 +2492,16 @@ def extract_all_local_turns(
     hermes_path: Path | None = None,
     grok_dir: Path | None = None,
     grok_bot_path: Path | None = None,
+    objective: Objective | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
     """Extract normalized chronological turns across all supplied local coding-agent directories."""
     all_turns: list[dict[str, Any]] = []
     credit_snaps: list[dict[str, Any]] = []
     audit_warnings: list[str] = []
     if claude_dir:
-        all_turns.extend(_extract_claude_turns(claude_dir))
+        all_turns.extend(_extract_claude_turns(claude_dir, objective))
     if codex_dir:
-        cx_t, credit_snaps = _extract_codex_turns(codex_dir)
+        cx_t, credit_snaps = _extract_codex_turns(codex_dir, objective)
         all_turns.extend(cx_t)
     seen_agy_roots: set[Path] = set()
     for agy_root in (agy_dir, agy_cli_dir):
@@ -2491,15 +2509,15 @@ def extract_all_local_turns(
             res_p = agy_root.expanduser().resolve()
             if res_p not in seen_agy_roots:
                 seen_agy_roots.add(res_p)
-                all_turns.extend(_extract_agy_turns(agy_root))
+                all_turns.extend(_extract_agy_turns(agy_root, objective))
     if pi_dir:
-        all_turns.extend(_extract_pi_turns(pi_dir))
+        all_turns.extend(_extract_pi_turns(pi_dir, objective))
     if hermes_path:
-        all_turns.extend(_extract_hermes_turns(hermes_path))
+        all_turns.extend(_extract_hermes_turns(hermes_path, objective))
     if grok_dir:
-        all_turns.extend(_extract_grok_turns(grok_dir))
+        all_turns.extend(_extract_grok_turns(grok_dir, objective))
     if grok_bot_path:
-        gb_turns, gb_warnings = _extract_grok_bot_turns(grok_bot_path)
+        gb_turns, gb_warnings = _extract_grok_bot_turns(grok_bot_path, objective)
         all_turns.extend(gb_turns)
         audit_warnings.extend(gb_warnings)
     return all_turns, credit_snaps, audit_warnings
@@ -2515,6 +2533,7 @@ def run_local_audit(
     grok_dir: Path | None = None,
     grok_bot_path: Path | None = None,
     agy_cli_dir: Path | None = None,
+    objective: Objective | None = None,
 ) -> dict[str, Any]:
     """Execute a complete reproducible local NERFAudit run and write structured artifacts."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2527,6 +2546,7 @@ def run_local_audit(
         hermes_path=hermes_path,
         grok_dir=grok_dir,
         grok_bot_path=grok_bot_path,
+        objective=objective,
     )
     for msg in audit_warnings:
         print(f"[nerf-audit] WARNING: {msg}", file=sys.stderr)
@@ -2628,9 +2648,12 @@ def run_local_audit(
         "by_thread_role": by_thread_role,
         "composite_indices": composite_indices,
         "frustration_telemetry": frustration_telemetry,
+        "workflow": summarize(all_turns, configured=objective is not None),
         "redirect_and_refusal_billing": redirect_billing,
         "codex_credits_ledger": credit_ledger,
     }
+    if not all_turns:
+        audit_warnings.append("No turns imported. Check the source directory and transcript format.")
     if audit_warnings:
         summary["warnings"] = audit_warnings
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")

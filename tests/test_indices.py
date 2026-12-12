@@ -35,8 +35,8 @@ from nerf_audit.indices import (
 from nerf_audit.report import generate_html_report
 
 
-def test_package_version_is_1_2_0() -> None:
-    assert nerf_audit.__version__ == "1.2.0"
+def test_package_version_is_1_3_0() -> None:
+    assert nerf_audit.__version__ == "1.3.0"
 
 
 def test_clamp100_bounds_and_special_floats() -> None:
@@ -465,7 +465,7 @@ def test_report_and_community_include_composite_indices_offline_and_clean(tmp_pa
     out_tel = tmp_path / "telemetry.json"
     tel = export_anonymized_telemetry(audit_dir, out_tel)
     assert tel["schema"] == SCHEMA_VERSION
-    assert tel["tool_version"] == "1.2.0"
+    assert tel["tool_version"] == "1.3.0"
     assert "composite_indices" in tel
     assert tel["composite_indices"]["calibration_mode"] == "raw_uncalibrated"
     assert tel["composite_indices"]["by_harness"]["claude"]["uselessness_index"] > tel["composite_indices"]["by_harness"]["hermes"]["uselessness_index"]

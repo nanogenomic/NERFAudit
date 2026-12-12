@@ -1,10 +1,10 @@
 {
   "schema": "nerfaudit_official_manifest.v1",
   "tool": "NERFAudit",
-  "tool_version": "1.2.0",
-  "generated_utc": "2026-12-08T06:02:06Z",
-  "code_tree_sha256": "f4dc7fc3536981378621cf148ef4429448bd78d305d4b539272ab372aaee4e78",
-  "grader_tree_sha256": "0bc1122694d94c3f93bd83b3d81205cf4bd44c0d1abf344d6f5ec276d662739b",
+  "tool_version": "1.3.0",
+  "generated_utc": "2026-12-12T17:59:30Z",
+  "code_tree_sha256": "e3234043f2c6b21c2213b34f06aac166b293b3963cc6cc03ffa58e50409cff5b",
+  "grader_tree_sha256": "8d36e771bba451e67bc71c1f2a4e70d3ee12b39552eea058d854e9596569d112",
   "runner_tree_sha256": "1d65a83a564ff5562014750d068671b17e049e067ff1396fe4749efcf6a02242",
   "accepted_code_tree_sha256s": [
     "0a1c6c6f8cf76bb328c76001d1842492bcd45c18eb7eac8b4081854d0ce80519",
@@ -15,6 +15,7 @@
     "80cebc2899932ee4be93ab0675e2ffe885ceba8358525637c1f58e2804b6c316",
     "ad3d900a3b2bdd91925b0c83ca3e3f62dc0b5be0fe137344dee3de59ad06cf23",
     "d5785de77a2d766a49089c7fbd8a8ae76efdc0e66f21fb9cfe0d226d568c199a",
+    "e3234043f2c6b21c2213b34f06aac166b293b3963cc6cc03ffa58e50409cff5b",
     "e57505fbe8652d6f44904404e76371df1d1c71be5f3b8669f595834d99bae1ef",
     "ea88e3c63e4c38ba34e17c4737323cdd9b60b4a9cd45af8baad548a69359ab54",
     "f4dc7fc3536981378621cf148ef4429448bd78d305d4b539272ab372aaee4e78"
@@ -25,6 +26,7 @@
     "calibrate.py": "grader",
     "cli.py": "neutral",
     "code_roles.py": "verifier",
+    "codex_events.py": "grader",
     "community.py": "verifier",
     "coverage.py": "verifier",
     "covert_detectors.py": "grader",
@@ -50,14 +52,17 @@
     "scrubber.py": "verifier",
     "session_import.py": "neutral",
     "spend.py": "grader",
-    "stop_inquisition.py": "neutral"
+    "stop_inquisition.py": "neutral",
+    "workflow.py": "grader",
+    "workflow_events.py": "grader"
   },
   "module_hashes": {
-    "__init__.py": "ddd7743e345aec69c4e86d5cd8bb9f82bc6ca5ed87df93c544c43537de07ceeb",
-    "audit.py": "64f911069e755b04d709642db6a2a7ad51accaef4ad210e28ae487cd65f54004",
+    "__init__.py": "b0f5a5d0b276d9095890d2ce347854d148b18ceb512a5228f0e7a66c9f0bb6cf",
+    "audit.py": "39dc236cb757c2d6b0bfd8287167ff94a57ed1054c80369bd39da26e2ae64350",
     "calibrate.py": "2716562b99db77c7ac974601a3d55e1cb094abc886ae3b579abca756ecad28f8",
-    "cli.py": "c402a7728844a1f1a7f3aca6a303d11a9126a3c9c8819bb9ee20f5150f474178",
-    "code_roles.py": "43c8becb0bd7ac493d81759a311aede6b63995261ae1c1f1afc59058dd6084c9",
+    "cli.py": "569ee0b5ebfdeb4918a916dfa36f6fc7aab7973e748336e284af2335b7ca80f7",
+    "code_roles.py": "498fe04b50cf0d48dc3168100c6c7d2a79d8e33458468b99f56f2c0bd809d7b1",
+    "codex_events.py": "59f90bc76485f851e686ff0b70c5c870ebe97082d51bbfea53b737cdc2d49818",
     "community.py": "07b40ec53c8a7bb5bf6db5571bbb7bb935998aa4fde2df07a7088e04088dbb82",
     "coverage.py": "3ce7c69e536df845c934a0d01198bba3aed74ff3189ea08d374960fb6ca33bd1",
     "covert_detectors.py": "336fb6ee94fc58fd93761c4639673f4cdecd9a3039d30f56f5d6a440ad34222d",
@@ -66,7 +71,7 @@
     "direct_submit.py": "5aeff1230ae74329906195979ff381719f3c2bb7c679433b57086328243f2ca6",
     "eval_harness.py": "2d34f90494da193d607e6b8820eeb3f41d8d737567f0893e6b91c41a333883ec",
     "fork_crawler.py": "1e67cf06d682475f885eaf853da92b7983655504c5de31f983a691dd347c4729",
-    "frustration.py": "ea7210c8991194311a2f4be887369c1bece6ce94fe7c24b8f4f2754fe728ead4",
+    "frustration.py": "688736df22f1a883a87d2af647612d304e3a58cd4de8cd2604f160224435785f",
     "guard.py": "c28731860e2982e9d4b6b3877d7df5ff6296101012b8f97a1ed3d0a5ee7b88bd",
     "harness_runner.py": "0df85ea5bed495b4e442234eca93389f2c96c8b2d4bfe57307d65132168c7a13",
     "hook_targets.py": "26be8306269a6263b226715982a1d68e2905f473dd992becdb771f13fb5b5ec8",
@@ -77,12 +82,14 @@
     "plot.py": "256cd8697b3077e2c2193fd3b7af5c0fad3db480db2d69727386a1d452a603f5",
     "privacy.py": "bf5ef8f58029fc8ce75c4c7ef2521d0c0a40e160c549d75001da04617a12b0db",
     "refusal_split.py": "3e420e8897bff1569be03f3a7ab95410980bc42230bba76baf96b9db2c6b6e4b",
-    "report.py": "13ea5fd1d265dc95007c9fcfd15ad2fc3e2493992c0b53b550e9ead6fd55837a",
+    "report.py": "1d6de379ade56c7e90a441db8ef3d9bf34985d70a128eb1d24bbba587b94a683",
     "reproduce_figures.py": "d93037d6b66f77735ad1721e5fcb952f84bbcfa20bc2bd15c9c7d18d14af9384",
     "runtime_probes.py": "b0f00db0108a893ba8373e734c1f8a87e3e872c4b8fb31ef97471c823f0a4a59",
     "scrubber.py": "51a20dbf284e2af7dd40aec4143dae1a8273daa04902c3b330ef2a5536e8c916",
     "session_import.py": "5aedd3ae320a178af2592e1bcfde423d54118ee00ef328140cf4993b470d446b",
     "spend.py": "9bea4d31d4964b0360d7f3c1dda14290066601054dc35f7024369584984079e8",
-    "stop_inquisition.py": "5d32a07d91a461ffa57025aed421821974b162ceeaadb11f73c4bcd428545602"
+    "stop_inquisition.py": "5d32a07d91a461ffa57025aed421821974b162ceeaadb11f73c4bcd428545602",
+    "workflow.py": "038065e5f39b6414b1de4345d19e7a55f06430864503565c753e46f9e0f2bd29",
+    "workflow_events.py": "7e4c32b5e90dcd7eda4d3257082ec081c874bf3da0e5c5995b4f65abc593dcff"
   }
 }

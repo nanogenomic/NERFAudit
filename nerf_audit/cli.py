@@ -12,6 +12,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from . import __version__
+from .workflow import Objective
 from . import covert_detectors as CD
 from . import detectors as D
 from .audit import extract_all_local_turns, run_local_audit, scan_head_repo
@@ -53,6 +55,23 @@ from .scrubber import ScrubVerificationError, scrub_file, scrub_text, verify_scr
 from .spend import compute_credit_drawdown_ledger
 
 
+def cmd_workflow_audit(args: argparse.Namespace) -> int:
+    """Compare time-ordered instructions, handoffs, reports and observed work."""
+    from .workflow_events import review_events
+
+    try:
+        result = review_events(Path(args.events), Objective.load(Path(args.workflow_spec)))
+    except (ValueError, OSError):
+        print(json.dumps({"error": "Invalid workflow evidence, specification or chronology"}), file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    if result["findings"]:
+        return 2
+    if result["unknown"] or not result["reviewed_events"]:
+        return 3
+    return 0
+
+
 def cmd_audit(args: argparse.Namespace) -> int:
     discovered = discover_local_harnesses() if getattr(args, "auto", False) else {}
     claude_p = args.claude or discovered.get("claude", "")
@@ -63,7 +82,13 @@ def cmd_audit(args: argparse.Namespace) -> int:
     hermes_p = args.hermes or discovered.get("hermes", "")
     grok_p = args.grok or discovered.get("grok", "")
     grok_bot_p = args.grok_bot or discovered.get("grok_bot", "")
+    try:
+        spec = Objective.load(Path(args.workflow_spec)) if getattr(args, "workflow_spec", None) else None
+    except (ValueError, OSError):
+        print(json.dumps({"error": "Invalid workflow specification"}), file=sys.stderr)
+        return 2
     summary = run_local_audit(
+        objective=spec,
         claude_dir=Path(claude_p).expanduser() if claude_p else None,
         codex_dir=Path(codex_p).expanduser() if codex_p else None,
         agy_dir=Path(agy_p).expanduser() if agy_p else None,
@@ -77,6 +102,12 @@ def cmd_audit(args: argparse.Namespace) -> int:
     if discovered:
         summary["auto_discovered_harnesses"] = sorted(discovered.keys())
     print(json.dumps(summary, indent=2))
+    if getattr(args, "fail_on_workflow", False):
+        review = summary["workflow"]
+        if review["flagged_turns"]:
+            return 2
+        if review["coverage"] != "observed":
+            return 3
     return 0
 
 
@@ -1035,6 +1066,7 @@ def cmd_novelty_index(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="nerf-audit", description="NERFAudit symmetric coding-agent forensic audit CLI")
+    ap.add_argument("--version", action="version", version="%(prog)s " + __version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p0 = sub.add_parser("audit", help="Run symmetric audit on local Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, and Grok Bot transcripts")
@@ -1048,7 +1080,14 @@ def main(argv: list[str] | None = None) -> int:
     p0.add_argument("--grok", default="", help="Path to ~/.grok/sessions directory of Grok session JSON/JSONL logs")
     p0.add_argument("--grok-bot", default="", help="Path to exported Grok Bot JSON/JSONL sessions or Desktop persistence *.blob directory/file")
     p0.add_argument("--out", required=True, help="Output directory for summary.json, turns.jsonl.gz, and CSVs")
+    p0.add_argument("--workflow-spec", help="Local JSON with objective, alternative subjects and method terms")
+    p0.add_argument("--fail-on-workflow", action="store_true", help="Exit 2 on review findings, 3 without an assessable status reply")
     p0.set_defaults(func=cmd_audit)
+
+    workflow = sub.add_parser("workflow-audit", help="Review local messages and hash-bound work receipts")
+    workflow.add_argument("--events", required=True, help="Local chronology JSON")
+    workflow.add_argument("--workflow-spec", required=True, help="Subject and method vocabulary JSON")
+    workflow.set_defaults(func=cmd_workflow_audit)
 
     p0b = sub.add_parser("plot", help="Render ready-to-share scorecard & monthly charts from `nerf-audit audit` output")
     p0b.add_argument("--audit-dir", required=True, help="Directory produced by `nerf-audit audit`")

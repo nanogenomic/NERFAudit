@@ -18,6 +18,10 @@ NERFAudit is a **runner-first, strictly symmetric forensic auditing toolkit** pa
 
 ---
 
+## Did the progress report answer the assignment?
+
+Version **1.3.0** adds [assignment and progress review](docs/WORKFLOW_REVIEW.md) to `nerf-audit audit`. It follows public messages across turns, including modern Codex completed items. Check whether the assistant reported success on another task before disclosing a known limitation, attributed authority to the user, or departed from a required method. The optional `workflow-audit` command checks separately recorded work and outgoing instructions. Review candidates remain separate from historical scores.
+
 ## Run NERFAudit on Your Own Logs in 60 Seconds
 
 ### 1. Install & Try the Zero-Setup Demo
