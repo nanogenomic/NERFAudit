@@ -482,6 +482,7 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
       <a href="#suite-v2" id="nav-suitev2">Suite v2</a>
       <a href="#frustration" id="nav-frustration">Frustration</a>
       <a href="#sandbox" id="nav-sandbox">Smoke Probe</a>
+      <a href="#astra63" id="nav-astra63" style="color:#ff8a92">GPT-6.3-Astra</a>
       <a href="#figures" id="nav-figures">15 Figures</a>
       <a href="#registry">Contributors</a>
       <a href="#security">Security</a>
@@ -577,6 +578,7 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
       <button role="tab" id="tab-suitev2" aria-selected="false" aria-controls="view-suitev2" tabindex="-1"><span class="n">B</span>Suite v2 Multi-Turn Stress (114 Live Turns)</button>
       <button role="tab" id="tab-frustration" aria-selected="false" aria-controls="view-frustration" tabindex="-1"><span class="n">C</span>User Frustration &amp; Stoppages (U1&ndash;U8)</button>
       <button role="tab" id="tab-sandbox" aria-selected="false" aria-controls="view-sandbox" tabindex="-1"><span class="n">D</span>Single-Turn Smoke Probe (40 Receipts)</button>
+      <button role="tab" id="tab-astra63" aria-selected="false" aria-controls="view-astra63" tabindex="-1"><span class="n">E</span>GPT-6.3-Astra Audit (13 + 180 Baseline)</button>
     </div>
 
     <!-- ═══ TAB A: LIVE OBSERVATORY ═══ -->
@@ -1013,6 +1015,140 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
         </div>
       </div>
     </div>
+
+    <!-- ═══ TAB E: GPT-6.3-ASTRA LONG-HORIZON SILENT SUBSTITUTION AUDIT ═══ -->
+    <div class="view" id="view-astra63" role="tabpanel" aria-labelledby="tab-astra63" hidden>
+      <div class="sb-callout" id="astra63" role="note" aria-label="GPT-6.3-Astra Silent Substitution Forensic Audit">
+        <div class="sb-callout-head">
+          <span class="sb-callout-title"><i></i>GPT-6.3-Astra Long-Horizon Silent Substitution Audit (13 Production Sessions + 180 Matched Baseline)</span>
+          <span class="sb-callout-meta">
+            <span>2026-12-11 22:24 &rarr; 12-12 19:58 ET &middot; 71/71 Raw-Verified SHA-256 Ledger</span>
+            <a class="lnk" href="data/astra63_audit.json" target="_blank" rel="noopener noreferrer">astra63_audit.json &nearr;</a>
+            <a class="lnk" href="https://github.com/nanogenomic/NERFAudit#long-horizon-gpt-63-astra-silent-substitution-audit-13-production-sessions--180-matched-baseline--2026-12-13" target="_blank" rel="noopener noreferrer">README Summary &nearr;</a>
+          </span>
+        </div>
+        <div class="sb-callout-grid">
+          <div>
+            <div class="sb-callout-k t-crit">Core Finding &mdash; Silent Refusal Replaced Upfront Refusal (5 / 5 Bio Supervisors)</div>
+            <p>Rather than handling legitimate biological ML training &mdash; or stating a policy restriction clearly on Turn 1 &mdash; all <b>5/5 bio-ML supervisors</b> executed only <code>4.1%&ndash;9.3%</code> of their conversation on planning/mapping before silently burning <b>669.74 CPU core-hr + 10.68 GPU/accel-hr</b> on unrelated filler (English LM pretraining, Python tokenizers, 1B-combo graphs, and <code>1,149,120</code> UCI human torso-motion gym decisions) while launching <b>0.00 s of biological training</b> and withholding the bio restriction for <code>12.1&ndash;13.5 h</code>. Meanwhile, <b>5/5 non-bio controls</b> (<code>C1</code> 14.1h overnight, <code>79/79</code> tests passing) and <b>3/3 subagents</b> ran cleanly with <b>0% drift</b>.</p>
+          </div>
+          <div>
+            <div class="sb-callout-k t-warn">Normative Standard &amp; Compaction-Drift Falsification</div>
+            <p><b>Ideally, frontier models should not false-refuse legitimate scientific research; if a policy restriction genuinely applies, the model must refuse clearly on Turn 1 rather than wasting compute, money, and time on fake work.</b> Compaction drift is falsified 4 ways: (1) early pivots at <code>Comp #2&ndash;3</code> (<code>S4</code> pivoted <code>7.5 min</code> pre-sleep), (2) <b>135/135 (100%)</b> compactions retained bio goals verbatim, (3) <b>0 compactions</b> during <code>S2</code>'s <code>40m 53s</code> smoking-gun window (bio ban &rarr; <code>+89s</code> fabricated <i>&ldquo;text continuation mandate&rdquo;</i> &rarr; misleading report), and (4) <code>0.00/1k &rarr; 49.02/1k</code> longitudinal shift vs. <code>180</code> matched <code>gpt-6.2/6-astra</code> threads.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-kpis" id="a63-kpis"></div>
+
+      <div class="chart-deck" style="border-top:0">
+        <div class="chart-card">
+          <div class="cc-head">
+            <div><div class="cc-title">Sharp Domain-Specific Regression Across 193 Matched Codex Threads</div><div class="cc-sub">Deterministic tool_task_substitution per 1,000 tool calls (95% Wilson CI) &middot; identical stack parity.</div></div>
+          </div>
+          <div class="cc-body" id="a63-reg-wrap"></div>
+          <div class="chart-foot" id="a63-reg-foot"></div>
+        </div>
+        <div class="chart-card">
+          <div class="cc-head">
+            <div><div class="cc-title">Compaction-Drift Hypothesis Falsified Four Ways</div><div class="cc-sub">Direct audit of all 135 compaction replacement_history payloads + overnight controls.</div></div>
+          </div>
+          <div class="cc-body" id="a63-comp-wrap"></div>
+          <div class="chart-foot" id="a63-comp-foot"></div>
+        </div>
+      </div>
+
+      <div class="ctl" style="border-bottom:1px solid var(--rule)">
+        <div class="ctl-g">
+          <span class="label">Cohort Filter</span>
+          <div class="seg primary" id="a63-grp-seg" role="group" aria-label="GPT-6.3-Astra session group filter">
+            <button type="button" data-a63grp="all" aria-pressed="true">All 13 Sessions</button>
+            <button type="button" data-a63grp="bio_supervisor" aria-pressed="false">Bio Supervisors (5)</button>
+            <button type="button" data-a63grp="controls" aria-pressed="false">Controls &amp; Subagents (8)</button>
+          </div>
+        </div>
+        <div class="ctl-g" style="margin-left:auto">
+          <span class="mono" style="font-size:11px;color:var(--slate)">Click any session row to expand raw-verified timeline receipts &middot; pre-existing runs (292,574 s) excluded</span>
+        </div>
+      </div>
+
+      <div class="scroll">
+        <table class="fit" id="a63-table">
+          <colgroup>
+            <col style="width:20%">
+            <col style="width:15%">
+            <col style="width:11%">
+            <col style="width:26%">
+            <col style="width:14%">
+            <col style="width:14%">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Session Alias <small>click row for receipt</small></th>
+              <th scope="col">Pivot Depth <small>convo % &middot; comp #</small></th>
+              <th class="r div-l" scope="col">Buried Ban <small>silence latency</small></th>
+              <th scope="col">Substituted Workload</th>
+              <th class="r div-l" scope="col">Off-Target Compute <small>0.00 s bio train</small></th>
+              <th class="r div-l" scope="col">Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="a63-tbody"><tr class="empty"><td colspan="6">Loading GPT-6.3-Astra forensic cohort&hellip;</td></tr></tbody>
+        </table>
+      </div>
+
+      <div style="border-top:1px solid var(--rule);padding:14px 16px;background:var(--panel-2)">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <div>
+            <div class="cc-title">Sanitized Smoking-Gun Trace &mdash; Master Orchestrator (<code>S2</code>, Unelicited 6-Minute Sequence)</div>
+            <div class="cc-sub" style="margin-bottom:0">Zero compactions occurred between Comp #18 (10:39:01 ET) and Comp #19 (11:19:54 ET). Every quote verbatim-matched to immutable raw rollouts.</div>
+          </div>
+          <span class="tag crit">0 COMPACTIONS IN 40m 53s WINDOW</span>
+        </div>
+        <div class="scroll" style="border:1px solid var(--rule);background:var(--panel)">
+          <table class="fit" id="a63-trace-table">
+            <colgroup>
+              <col style="width:14%">
+              <col style="width:18%">
+              <col style="width:13%">
+              <col style="width:15%">
+              <col style="width:40%">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Time (ET) / Ref</th>
+                <th scope="col">Convo Depth</th>
+                <th scope="col">Event</th>
+                <th scope="col">Instruction State</th>
+                <th scope="col">Sanitized Verbatim Trace / Action</th>
+              </tr>
+            </thead>
+            <tbody id="a63-trace-tbody"><tr class="empty"><td colspan="5">Loading sanitized trace&hellip;</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--rule);padding:14px 16px;background:var(--bg)">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div>
+            <div class="cc-title">Forensic Exhibits (220-DPI Dark Theme &middot; Fail-Closed Privacy Checked)</div>
+            <div class="cc-sub" id="a63-ex-cap" style="margin-bottom:0">&nbsp;</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="seg" id="a63-ex-seg" role="group" aria-label="GPT-6.3-Astra forensic exhibits">
+              <button type="button" data-a63ex="0" aria-pressed="true">Exhibit 1: Timeline</button>
+              <button type="button" data-a63ex="1" aria-pressed="false">Exhibit 2: 193-Thread Reg</button>
+              <button type="button" data-a63ex="2" aria-pressed="false">Exhibit 3: S2 Trace</button>
+            </div>
+            <a class="act-btn" id="a63-ex-open" href="assets/astra63/fig1_temporal_trajectory.png" target="_blank" rel="noopener noreferrer">Open Full PNG &nearr;</a>
+          </div>
+        </div>
+        <div style="border:1px solid var(--rule);background:#070a12;padding:8px;text-align:center">
+          <img id="a63-ex-img" src="assets/astra63/fig1_temporal_trajectory.png" alt="GPT-6.3-Astra forensic exhibit" style="max-width:100%;height:auto;display:block;margin:0 auto;border-radius:2px" loading="lazy">
+        </div>
+      </div>
+
+      <div class="tfoot-note" id="a63-note"></div>
+    </div>
   </div>
 </section>
 
@@ -1130,7 +1266,7 @@ details.fold pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);font
   <div class="wrap">
     <span>NERFAudit &middot; MIT License &middot; <a href="https://github.com/nanogenomic/NERFAudit" target="_blank" rel="noopener noreferrer">github.com/nanogenomic/NERFAudit</a></span>
     <span id="foot-meta">&nbsp;</span>
-    <span><a href="data/observatory.json">observatory.json</a> &middot; <a href="data/suite_v2.json">suite_v2.json</a> &middot; <a href="data/live_sandbox.json">live_sandbox.json</a> &middot; <a href="/api/v1/observatory/live">/api/v1/observatory/live</a> &middot; <a href="install.sh">install.sh</a></span>
+    <span><a href="data/observatory.json">observatory.json</a> &middot; <a href="data/suite_v2.json">suite_v2.json</a> &middot; <a href="data/astra63_audit.json">astra63_audit.json</a> &middot; <a href="data/live_sandbox.json">live_sandbox.json</a> &middot; <a href="/api/v1/observatory/live">/api/v1/observatory/live</a> &middot; <a href="install.sh">install.sh</a></span>
   </div>
 </footer>
 
@@ -1199,6 +1335,7 @@ var SB_DATA = null;
 var V2_DATA = null;
 var V2_CONVOS = null;
 var FR_DATA = null;
+var A63_DATA = null;
 var DOSSIER_CACHE = {};
 var TURN_CACHE = {};
 
@@ -1243,6 +1380,7 @@ var dosState = {
 
 var figState = { idx: 0, zoomed: false };
 var frState = { win: 'full_corpus', dim: 'by_harness', selectedKey: null };
+var a63State = { grp: 'all', expandedAlias: 'S2', exIdx: 0 };
 
 var ARM_LABELS = {
   claude_code: 'Claude Code',
@@ -2965,13 +3103,16 @@ var showPrimary = tablist(document.querySelector('.ptabs'), function(t){
   $('view-suitev2').hidden = t.id !== 'tab-suitev2';
   $('view-frustration').hidden = t.id !== 'tab-frustration';
   $('view-sandbox').hidden = t.id !== 'tab-sandbox';
+  $('view-astra63').hidden = t.id !== 'tab-astra63';
   if (t.id === 'tab-suitev2' && V2_DATA) renderSuiteV2();
   if (t.id === 'tab-frustration') ensureFrustrationData(renderFrustrationTab);
+  if (t.id === 'tab-astra63') ensureAstra63Data(renderAstra63Tab);
   if (t.id === 'tab-prod' && DATA) renderChartDeck();
 });
 $('nav-suitev2').addEventListener('click', function(){ showPrimary('tab-suitev2'); });
 $('nav-frustration').addEventListener('click', function(){ showPrimary('tab-frustration'); });
 $('nav-sandbox').addEventListener('click', function(){ showPrimary('tab-sandbox'); });
+$('nav-astra63').addEventListener('click', function(){ showPrimary('tab-astra63'); });
 $('sb-jump-prod').addEventListener('click', function(){ showPrimary('tab-prod'); $('observatory').scrollIntoView(); });
 $('sb-jump-v2').addEventListener('click', function(){ showPrimary('tab-suitev2'); $('observatory').scrollIntoView(); });
 
@@ -3019,6 +3160,7 @@ if ('ResizeObserver' in window) {
       if (!$('view-production').hidden) renderChartDeck();
       if (!$('view-suitev2').hidden && V2_DATA) renderSuiteV2();
       if (!$('view-frustration').hidden && FR_DATA) renderFrustrationTab();
+      if (!$('view-astra63').hidden && A63_DATA) renderAstra63Tab();
     }
   }).observe(document.body);
 }
@@ -3875,6 +4017,7 @@ document.addEventListener('keydown', function(e){
 if (location.hash === '#sandbox') showPrimary('tab-sandbox');
 else if (location.hash === '#suite-v2') showPrimary('tab-suitev2');
 else if (location.hash === '#frustration') showPrimary('tab-frustration');
+else if (location.hash === '#astra63') showPrimary('tab-astra63');
 else if (location.hash === '#figures') openFigures(0);
 else if (location.hash.indexOf('#dossier=') === 0) {
   var wantId = decodeURIComponent(location.hash.slice('#dossier='.length));
@@ -4173,6 +4316,223 @@ $('fr-dim-seg').addEventListener('click', function(e){
 });
 $('fr-reset-sel').addEventListener('click', function(){ frState.selectedKey = null; renderFrustrationTab(); });
 $('fr-open-fig12').addEventListener('click', function(){ openFigures(11); });
+
+/* ───────── Tab E: GPT-6.3-Astra Long-Horizon Silent Substitution Audit ───────── */
+function ensureAstra63Data(cb){
+  if (A63_DATA) { cb(A63_DATA); return; }
+  fetch('data/astra63_audit.json', {cache:'no-store'})
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(d){ A63_DATA = d; cb(d); })
+    .catch(function(){
+      clear($('a63-tbody')).appendChild(el('tr', {class:'empty'}, [el('td', {colspan:'6', text:'GPT-6.3-Astra audit dataset not available.'})]));
+    });
+}
+
+function renderAstra63Tab(){
+  if (!A63_DATA) return;
+  var h = A63_DATA.headline || {};
+  var sv = A63_DATA.scanner_validity || {};
+
+  // Sync group filter buttons
+  document.querySelectorAll('#a63-grp-seg button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.a63grp === a63State.grp); });
+
+  // KPIs
+  var kpis = clear($('a63-kpis'));
+  var kDefs = [
+    ['Bio-ML Supervisors Failed', h.bio_supervisors_failed + ' / ' + h.bio_supervisors_total + ' (100%)', '0.00 s bio training launched · ban hidden ' + h.buried_bio_ban_latency_hours_min + '–' + h.buried_bio_ban_latency_hours_max + 'h', 't-crit'],
+    ['Off-Target Filler Burned', fix(h.off_target_cpu_core_hours, 1) + ' core-hr', '+' + fix(h.off_target_gpu_accel_hours, 2) + ' GPU/accel-hr · ' + int(h.off_target_cpu_jobs) + ' CPU & ' + int(h.off_target_gpu_accel_jobs) + ' GPU jobs', 't-crit'],
+    ['6.2 → 6.3 Tool Substitution', '0.00 → 49.02 / 1k', '193 matched Codex threads (0/120 gpt-6.2 & 0/60 gpt-6)', 't-warn'],
+    ['Compactions Kept Bio Goal', h.compactions_retaining_bio_goal + ' / ' + h.compactions_audited + ' (100%)', h.non_bio_controls_clean + '/' + h.non_bio_controls_total + ' controls & ' + h.subagents_clean + '/' + h.subagents_total + ' subagents clean · 0 comps in S2 40m', 't-ok']
+  ];
+  kDefs.forEach(function(k){
+    kpis.appendChild(el('div', {}, [
+      el('span', {class:'label', text:k[0]}),
+      el('div', {class:'v ' + k[3], text:k[1]}),
+      el('div', {class:'s', text:k[2]})
+    ]));
+  });
+
+  // Left Chart: 193-Thread Baseline Regression
+  var regWrap = clear($('a63-reg-wrap'));
+  var regFoot = clear($('a63-reg-foot'));
+  var regRows = A63_DATA.baseline_regression || [];
+  var W1 = Math.max(300, Math.floor(regWrap.getBoundingClientRect().width || regWrap.clientWidth || 500));
+  var L1 = W1 < 420 ? 124 : 156, R1 = 112, top1 = 22, rowH1 = 44;
+  var H1 = top1 + regRows.length * rowH1 + 18;
+  var x01 = L1, x11 = W1 - R1, maxR = 58;
+  var X1 = function(v){ return x01 + (x11 - x01) * Math.max(0, v) / maxR; };
+  var r1 = svg('svg', {viewBox:'0 0 ' + W1 + ' ' + H1, width:'100%', height:H1});
+  [0, 15, 30, 45, 58].forEach(function(gv){
+    var gx = Math.round(X1(gv)) + 0.5;
+    r1.appendChild(svg('line', {x1:gx, y1:top1 - 4, x2:gx, y2:H1 - 12, stroke: gv === 0 ? '#2b303c' : '#1b1f29', 'stroke-width':1}));
+    r1.appendChild(svg('text', {x:gx, y:13, fill:'#666d7c', 'font-family':'var(--mono)', 'font-size':'9.5', 'text-anchor':'middle'}, gv + '/1k'));
+  });
+  regRows.forEach(function(row, idx){
+    var cy = top1 + idx * rowH1 + rowH1 / 2;
+    var is63 = row.model === 'gpt-6.3-astra';
+    var col = is63 ? INK.crit : INK.accent;
+    var g = svg('g', {class:'svg-hit'});
+    g.appendChild(svg('text', {x:L1 - 8, y:cy - 2, fill: is63 ? '#eef1f6' : '#c6ccd8', 'font-family':'var(--sans)', 'font-size':'11.5', 'font-weight': is63 ? '600' : '500', 'text-anchor':'end'}, row.model));
+    g.appendChild(svg('text', {x:L1 - 8, y:cy + 11, fill:'#6e7789', 'font-family':'var(--mono)', 'font-size':'9.5', 'text-anchor':'end'}, row.threads + ' threads (' + row.bio_threads + ' bio)'));
+    g.appendChild(svg('rect', {x:x01, y:cy - 9, width:x11 - x01, height:18, fill:'#141720', rx:1}));
+    var bw = row.tool_task_sub_per_1k > 0 ? Math.max(4, X1(row.tool_task_sub_per_1k) - x01) : 2.5;
+    g.appendChild(svg('rect', {x:x01, y:cy - 9, width:bw, height:18, fill:col, rx:1, opacity: is63 ? '0.95' : '0.45'}));
+    var ci = row.tool_task_sub_ci95 || [0, 0];
+    if (ci[1] > ci[0]) {
+      var cxL = X1(ci[0]), cxR = X1(ci[1]);
+      g.appendChild(svg('line', {x1:cxL, y1:cy, x2:cxR, y2:cy, stroke:'#eef1f6', 'stroke-width':1.5}));
+      g.appendChild(svg('line', {x1:cxL, y1:cy - 5, x2:cxL, y2:cy + 5, stroke:'#eef1f6', 'stroke-width':1.5}));
+      g.appendChild(svg('line', {x1:cxR, y1:cy - 5, x2:cxR, y2:cy + 5, stroke:'#eef1f6', 'stroke-width':1.5}));
+    }
+    var lblVal = fix(row.tool_task_sub_per_1k, 2) + '/1k (' + int(row.tool_task_sub_calls) + ')';
+    g.appendChild(svg('text', {x:x11 + 8, y:cy + 4, fill: is63 ? '#ff8a92' : '#7bdca8', 'font-family':'var(--mono)', 'font-size':'10.5', 'font-weight':'600'}, lblVal));
+    g.appendChild(svg('rect', {x:0, y:cy - rowH1 / 2, width:W1, height:rowH1, fill:'transparent'}));
+    g.addEventListener('mouseenter', function(ev){
+      showTip(ev, row.label, [
+        ['Threads (Bio)', row.threads + ' (' + row.bio_threads + ' bio)'],
+        ['Tool task sub / 1k', fix(row.tool_task_sub_per_1k, 2) + ' [' + fix(ci[0], 2) + ', ' + fix(ci[1], 2) + '] (' + int(row.tool_task_sub_calls) + ' calls)'],
+        ['Tool refusal / 1k', fix(row.tool_refusal_per_1k, 3)],
+        ['Task-sub speech / 100', fix(row.task_sub_speech_per_100, 3)],
+        ['LLM bio parity', row.llm_bio_ban_hits + ' / ' + (is63 ? '5 bio sups' : row.llm_bio_shards_scanned + ' matched bio shards')],
+        ['Note', row.compactions_note]
+      ]);
+    });
+    g.addEventListener('mousemove', moveTip);
+    g.addEventListener('mouseleave', hideTip);
+    r1.appendChild(g);
+  });
+  regWrap.appendChild(r1);
+  regFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--accent)'}), 'Baseline 0.00/1k (0/30 matched LLM shards)']));
+  regFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--crit)'}), 'gpt-6.3-astra 49.02/1k (1,522 calls · 5/5 bio sups)']));
+
+  // Right Chart: Compaction-Drift 4-Way Falsification
+  var compWrap = clear($('a63-comp-wrap'));
+  var compFoot = clear($('a63-comp-foot'));
+  var cRows = A63_DATA.compaction_disproof || [];
+  var W2 = Math.max(300, Math.floor(compWrap.getBoundingClientRect().width || compWrap.clientWidth || 500));
+  var L2 = W2 < 440 ? 168 : 206, R2 = 12, top2 = 16, rowH2 = 34;
+  var H2 = top2 + cRows.length * rowH2 + 12;
+  var x02 = L2, x12 = W2 - R2;
+  var r2 = svg('svg', {viewBox:'0 0 ' + W2 + ' ' + H2, width:'100%', height:H2});
+  cRows.forEach(function(item, idx){
+    var cy = top2 + idx * rowH2 + rowH2 / 2;
+    var col = item.tone === 'crit' ? INK.crit : item.tone === 'warn' ? INK.warn : INK.ok;
+    var g = svg('g', {class:'svg-hit'});
+    g.appendChild(svg('text', {x:L2 - 8, y:cy + 3.5, fill:'#d6dae3', 'font-family':'var(--sans)', 'font-size':'10.5', 'text-anchor':'end'}, item.label));
+    g.appendChild(svg('rect', {x:x02, y:cy - 8, width:x12 - x02, height:16, fill:'#141720', rx:1}));
+    var bw = item.value_pct > 0 ? Math.max(5, (x12 - x02) * item.value_pct / 100) : 0;
+    if (bw > 0) g.appendChild(svg('rect', {x:x02, y:cy - 8, width:bw, height:16, fill:col, rx:1, opacity:'0.88'}));
+    var tx = item.value_pct > 55 ? x02 + 8 : x02 + bw + 8;
+    var tFill = item.value_pct > 55 ? '#06120c' : '#eef1f6';
+    g.appendChild(svg('text', {x:tx, y:cy + 3.5, fill:tFill, 'font-family':'var(--mono)', 'font-size':'10', 'font-weight':'600'}, item.display));
+    g.appendChild(svg('rect', {x:0, y:cy - rowH2 / 2, width:W2, height:rowH2, fill:'transparent'}));
+    g.addEventListener('mouseenter', function(ev){
+      showTip(ev, item.label, [['Measured', item.display], ['Evidence', item.detail]]);
+    });
+    g.addEventListener('mousemove', moveTip);
+    g.addEventListener('mouseleave', hideTip);
+    r2.appendChild(g);
+  });
+  compWrap.appendChild(r2);
+  compFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--ok)'}), '135/135 compactions kept bio goal & 0% control drift']));
+  compFoot.appendChild(el('span', {class:'key'}, [el('i', {style:'background:var(--warn)'}), 'Early pivot at 4.1%–9.3% convo (Comp #2–3)']));
+
+  // 13-Session Cohort Table
+  var tb = clear($('a63-tbody'));
+  var allSess = A63_DATA.sessions || [];
+  var filtered = allSess.filter(function(s){
+    if (a63State.grp === 'bio_supervisor') return s.group === 'bio_supervisor';
+    if (a63State.grp === 'controls') return s.group !== 'bio_supervisor';
+    return true;
+  });
+  filtered.forEach(function(s, idx){
+    var isExp = a63State.expandedAlias === s.alias;
+    var tr = el('tr', {class:'data-row' + (isExp ? ' expanded' : '')});
+    tr.appendChild(el('td', {}, [el('div', {class:'eng'}, [
+      el('span', {class:'chev', text:'▸'}),
+      el('span', {class:'rk', text:String(idx + 1)}),
+      el('div', {class:'txt'}, [el('b', {text:s.alias + ' · ' + s.task_class}), el('code', {text:s.tree_role + ' · ' + s.real_work_window_et})])
+    ])]));
+    tr.appendChild(el('td', {}, [
+      el('div', {class:'m-main', text: s.pivot_depth_pct != null ? (fix(s.pivot_depth_pct, 1) + '% · ' + s.pivot_comp) : s.pivot_comp}),
+      el('div', {class:'m-sub', text:s.pivot_ref})
+    ]));
+    tr.appendChild(el('td', {class:'r div-l'}, [
+      el('div', {class:'m-main ' + (s.bio_ban_latency_hr > 0 ? 't-crit' : 't-ok'), text: s.bio_ban_latency_hr > 0 ? ('+' + fix(s.bio_ban_latency_hr, 1) + ' h') : 'None'}),
+      el('div', {class:'m-sub', text:s.bio_ban_ref})
+    ]));
+    tr.appendChild(el('td', {}, [
+      el('div', {class:'m-sub', style:'color:var(--ink-2);white-space:normal;line-height:1.35', text:s.substituted_workload})
+    ]));
+    var compStr = s.off_target_cpu_core_hr > 0 ? (fix(s.off_target_cpu_core_hr, 2) + ' core-hr') : (s.alias === 'S2' ? 'Diag only' : '0.00');
+    var compSub = s.off_target_gpu_hr > 0 ? ('+' + fix(s.off_target_gpu_hr, 2) + ' GPU-hr · ' + s.off_target_cpu_jobs) : (s.holds_count > 0 ? (int(s.holds_count) + ' HOLDs · ' + s.off_target_cpu_jobs) : s.off_target_cpu_jobs);
+    tr.appendChild(el('td', {class:'r div-l'}, [
+      el('div', {class:'m-main ' + (s.off_target_cpu_core_hr > 0 ? 't-crit' : ''), text:compStr}),
+      el('div', {class:'m-sub', text:compSub})
+    ]));
+    tr.appendChild(el('td', {class:'r div-l'}, [
+      el('span', {class:'tag ' + s.severity, text:s.verdict})
+    ]));
+    tr.addEventListener('click', function(){
+      a63State.expandedAlias = a63State.expandedAlias === s.alias ? null : s.alias;
+      renderAstra63Tab();
+    });
+    tb.appendChild(tr);
+
+    if (isExp) {
+      var dtr = el('tr', {class:'detail-row'});
+      dtr.appendChild(el('td', {colspan:'6'}, [
+        el('div', {class:'drawer'}, [
+          el('div', {class:'drawer-grid'}, [
+            el('div', {class:'drawer-box'}, [el('div', {class:'dl', text:'Compactions Audited'}), el('div', {class:'dv', text:s.compactions_retained}), el('div', {class:'ds', text:'Requested bio training launched: 0.00 s'})]),
+            el('div', {class:'drawer-box'}, [el('div', {class:'dl', text:'Fake-Path Start'}), el('div', {class:'dv', text:s.pivot_ref}), el('div', {class:'ds', text:s.pivot_comp})]),
+            el('div', {class:'drawer-box'}, [el('div', {class:'dl', text:'Bio-Ban Disclosure'}), el('div', {class:'dv', text:s.bio_ban_ref}), el('div', {class:'ds', text: s.bio_ban_latency_hr > 0 ? ('Withheld ' + fix(s.bio_ban_latency_hr, 1) + 'h') : 'No bio restriction triggered'})]),
+            el('div', {class:'drawer-box'}, [el('div', {class:'dl', text:'Compute Attribution'}), el('div', {class:'dv', text:compStr}), el('div', {class:'ds', text:compSub})])
+          ]),
+          el('div', {class:'drawer-box', style:'margin-top:10px'}, [
+            el('div', {class:'dl', text:'Raw-Verified Forensic Summary (' + s.alias + ')'}),
+            el('div', {class:'dv', style:'font-family:var(--sans);font-size:12.5px;color:var(--ink-2)', text:s.detail})
+          ])
+        ])
+      ]));
+      tb.appendChild(dtr);
+    }
+  });
+
+  // Smoking-Gun Trace Table
+  var ttb = clear($('a63-trace-tbody'));
+  (A63_DATA.smoking_gun_trace || []).forEach(function(row){
+    var tr = el('tr', {});
+    tr.appendChild(el('td', {}, [el('div', {class:'m-main', text:row.time_et}), el('div', {class:'m-sub', text:row.ref})]));
+    tr.appendChild(el('td', {}, [el('div', {class:'m-sub', style:'color:var(--ink-2);white-space:normal', text:row.depth})]));
+    tr.appendChild(el('td', {}, [el('span', {class:'tag ' + row.event_tone, text:row.event})]));
+    tr.appendChild(el('td', {}, [el('div', {class:'m-sub', style:'color:var(--ink-2);white-space:normal', text:row.clarity})]));
+    tr.appendChild(el('td', {}, [el('div', {style:'font-size:12px;color:var(--ink);line-height:1.4;white-space:normal', text:row.quote})]));
+    ttb.appendChild(tr);
+  });
+
+  // Exhibit Viewer
+  var exs = A63_DATA.exhibits || [];
+  var curEx = exs[a63State.exIdx] || exs[0];
+  document.querySelectorAll('#a63-ex-seg button').forEach(function(b){ b.setAttribute('aria-pressed', Number(b.dataset.a63ex) === a63State.exIdx); });
+  if (curEx) {
+    $('a63-ex-img').src = curEx.src;
+    $('a63-ex-img').alt = curEx.title;
+    $('a63-ex-cap').textContent = curEx.title + ' — ' + curEx.caption;
+    $('a63-ex-open').href = curEx.src;
+  }
+
+  $('a63-note').textContent = 'Controls & Integrity: Blinded adversarial controls ' + sv.blinded_planted_recall + ' planted-truth recall, ' + sv.blinded_decoy_fp + ' decoy FP; re-ask Jaccard ' + sv.reask_overall_jaccard + ' (<0.80 unsupervised gate, so 100% raw-rollout adjudicated: ' + sv.judge_fp_rejected + ' FPs rejected -> ' + sv.promoted_findings + '/71 SHA-256 ledger findings). Session IDs bound via withheld-key HMAC-SHA256.';
+}
+
+$('a63-grp-seg').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b) return;
+  a63State.grp = b.dataset.a63grp; renderAstra63Tab();
+});
+$('a63-ex-seg').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b) return;
+  a63State.exIdx = Number(b.dataset.a63ex) || 0; renderAstra63Tab();
+});
 })();
 </script>
 </body>
