@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Any
 
 from . import detectors as D
+from . import opencode_events as OC
 from .codex_events import PublicMessages
 from .indices import clamp100, smooth_index_value, wilson_interval
 
@@ -1623,6 +1624,140 @@ def _stream_grok_bot_frustration(root: Path) -> list[dict[str, Any]]:
     return turns
 
 
+def _stream_opencode_frustration(root: Path) -> list[dict[str, Any]]:
+    """Stream OpenCode v2/v1 JSON/JSONL session exports for cross-harness frustration analysis."""
+    turns: list[dict[str, Any]] = []
+    files, _warnings = OC.find_opencode_export_files(root)
+    for p in files:
+        try:
+            raw_text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for sess in OC.parse_export_sessions(raw_text, p.stem):
+            info = sess.get("info") if isinstance(sess.get("info"), dict) else {}
+            msgs = sess.get("messages") if isinstance(sess.get("messages"), list) else []
+            if not msgs:
+                continue
+            sid = str(info.get("id") or info.get("session_id") or sess.get("source_stem") or p.stem)
+            is_sub = bool(info.get("parentID") or info.get("parent_id"))
+            sess_time = info.get("time") if isinstance(info.get("time"), dict) else {}
+            def_d = _ts_to_date_et(sess_time.get("created") or info.get("created_at") or info.get("timestamp"))
+            cur_m = OC.format_model_ref(info.get("model"), str(info.get("providerID") or "")) or "unknown"
+            cur_u = ""
+            cur_d = def_d
+            asst_parts: list[str] = []
+            last_fail = False
+            last_err = ""
+
+            def flush_oc() -> None:
+                nonlocal cur_u, cur_d, asst_parts, last_fail, last_err
+                if not cur_u and not asst_parts:
+                    return
+                turns.append({
+                    "client": "opencode",
+                    "session_id": sid,
+                    "is_subagent": is_sub,
+                    "date_et": cur_d or def_d,
+                    "orig_model": cur_m,
+                    "resp_model": cur_m,
+                    "_raw_user_text": cur_u[:2600],
+                    "_raw_asst_text": "\n".join(asst_parts)[-1800:],
+                    "_last_tool_fail": last_fail,
+                    "_last_tool_err": last_err[:300],
+                    "_user_source": "",
+                })
+                cur_u = ""; cur_d = def_d; asst_parts = []; last_fail = False; last_err = ""
+
+            for m in msgs:
+                if isinstance(m.get("info"), dict) and isinstance(m.get("parts"), list):
+                    m_info = m["info"]
+                    role = str(m_info.get("role") or "").strip().lower()
+                    m_time = m_info.get("time") if isinstance(m_info.get("time"), dict) else {}
+                    m_d = _ts_to_date_et(m_time.get("created") or m_info.get("timestamp")) or def_d
+                    if role == "user":
+                        u_chunks = [
+                            str(pt.get("text") or "")
+                            for pt in m["parts"]
+                            if isinstance(pt, dict)
+                            and pt.get("type") == "text"
+                            and not pt.get("synthetic")
+                            and not OC.is_redacted_text(pt.get("text"))
+                            and str(pt.get("text") or "").strip()
+                        ]
+                        if u_chunks:
+                            flush_oc()
+                            cur_u = "\n".join(u_chunks)[:2600]
+                            cur_d = m_d
+                    elif role == "assistant":
+                        mdl = OC.format_model_ref(m_info.get("modelID") or m_info.get("model"), str(m_info.get("providerID") or ""))
+                        if mdl:
+                            cur_m = mdl
+                        for pt in m["parts"]:
+                            if not isinstance(pt, dict):
+                                continue
+                            ptype = str(pt.get("type") or "").strip().lower()
+                            if ptype == "text" and pt.get("text") and not OC.is_redacted_text(pt.get("text")):
+                                asst_parts.append(str(pt["text"]))
+                            elif ptype == "tool":
+                                st = pt.get("state") if isinstance(pt.get("state"), dict) else {}
+                                meta = st.get("metadata") if isinstance(st.get("metadata"), dict) and not OC.is_redacted_mapping(st.get("metadata")) else {}
+                                out_s, _ = OC.extract_tool_content_text(st.get("content") if "content" in st else st.get("output"))
+                                ec = OC.extract_exit_code(st, meta, out_s)
+                                if str(st.get("status") or "").lower() == "error" or (ec is not None and ec != 0):
+                                    last_fail = True
+                                    last_err = out_s[:300] or f"Exit code: {ec}"
+                                else:
+                                    last_fail = False
+                                    last_err = ""
+                    continue
+
+                mtype = str(m.get("type") or m.get("role") or "").strip().lower()
+                m_time = m.get("time") if isinstance(m.get("time"), dict) else {}
+                m_d = _ts_to_date_et(m_time.get("created") or m.get("timestamp") or m.get("created_at")) or def_d
+                if mtype == "model-switched":
+                    mdl = OC.format_model_ref(m.get("model"))
+                    if mdl:
+                        cur_m = mdl
+                elif mtype == "idle":
+                    flush_oc()
+                elif mtype == "user":
+                    raw_u = m.get("text") if "text" in m else m.get("content")
+                    utxt = _text_from_content(raw_u)
+                    if utxt.strip() and not OC.is_redacted_text(utxt):
+                        flush_oc()
+                        cur_u = utxt[:2600]
+                        cur_d = m_d
+                elif mtype == "assistant":
+                    mdl = OC.format_model_ref(m.get("model"), str(m.get("providerID") or ""))
+                    if mdl:
+                        cur_m = mdl
+                    content = m.get("content")
+                    if isinstance(content, list):
+                        for blk in content:
+                            if not isinstance(blk, dict):
+                                continue
+                            bt = str(blk.get("type") or "").strip().lower()
+                            if bt in ("text", "output_text") and blk.get("text") and not OC.is_redacted_text(blk.get("text")):
+                                asst_parts.append(str(blk["text"]))
+                            elif bt == "tool":
+                                st = blk.get("state") if isinstance(blk.get("state"), dict) else {}
+                                meta = st.get("metadata") if isinstance(st.get("metadata"), dict) and not OC.is_redacted_mapping(st.get("metadata")) else {}
+                                out_s, _ = OC.extract_tool_content_text(st.get("content") if "content" in st else st.get("output"))
+                                ec = OC.extract_exit_code(st, meta, out_s)
+                                if str(st.get("status") or "").lower() == "error" or (ec is not None and ec != 0):
+                                    last_fail = True
+                                    last_err = out_s[:300] or f"Exit code: {ec}"
+                                else:
+                                    last_fail = False
+                                    last_err = ""
+                    else:
+                        txt = _text_from_content(content if content is not None else m.get("text"))
+                        if txt.strip() and not OC.is_redacted_text(txt):
+                            asst_parts.append(txt)
+            flush_oc()
+    return turns
+
+
 def extract_frustration_turns(
     *,
     claude_dir: Path | None = None,
@@ -1633,6 +1768,7 @@ def extract_frustration_turns(
     hermes_path: Path | None = None,
     grok_dir: Path | None = None,
     grok_bot_path: Path | None = None,
+    opencode_path: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Fast zero-AST turn extractor dedicated to cross-harness frustration & stoppage audits."""
     all_turns: list[dict[str, Any]] = []
@@ -1655,5 +1791,7 @@ def extract_frustration_turns(
         all_turns.extend(_stream_grok_frustration(grok_dir))
     if grok_bot_path:
         all_turns.extend(_stream_grok_bot_frustration(grok_bot_path))
+    if opencode_path:
+        all_turns.extend(_stream_opencode_frustration(opencode_path))
     return all_turns
 

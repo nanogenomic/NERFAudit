@@ -646,7 +646,7 @@ def test_cli_help_lists_all_harnesses(capsys):
         cli_main(["audit", "--help"])
     assert exc_audit.value.code == 0
     audit_out = capsys.readouterr().out
-    for flag in ("--claude", "--codex", "--agy", "--pi", "--hermes", "--grok", "--grok-bot"):
+    for flag in ("--claude", "--codex", "--agy", "--pi", "--hermes", "--grok", "--grok-bot", "--opencode"):
         assert flag in audit_out
 
 

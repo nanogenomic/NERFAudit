@@ -25,6 +25,7 @@ PALETTE = {
     "hermes": "#10B981",
     "grok": "#F97316",
     "grok_bot": "#EC4899",
+    "opencode": "#06B6D4",
     "agy_other": "#94A3B8",
 }
 
@@ -36,10 +37,11 @@ LABELS = {
     "hermes": "Hermes",
     "grok": "Grok",
     "grok_bot": "Grok Bot",
+    "opencode": "OpenCode",
     "agy_other": "Other Hosted",
 }
 
-_CLIENT_ORDER = ("claude", "codex", "gemini_agy", "pi_local", "hermes", "grok", "grok_bot", "agy_other")
+_CLIENT_ORDER = ("claude", "codex", "gemini_agy", "pi_local", "hermes", "grok", "grok_bot", "opencode", "agy_other")
 
 
 def render_user_charts(audit_dir: Path, out_dir: Path) -> list[Path]:

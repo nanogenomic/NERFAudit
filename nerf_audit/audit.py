@@ -1,4 +1,4 @@
-"""Self-contained symmetric transcript auditor for Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, and Grok Bot."""
+"""Self-contained symmetric transcript auditor for Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, Grok Bot, and OpenCode."""
 from __future__ import annotations
 
 import ast
@@ -15,6 +15,7 @@ from typing import Any
 
 from . import covert_detectors as CD
 from . import detectors as D
+from . import opencode_events as OC
 from .codex_events import PublicMessages
 from .workflow import Objective, Workflow, summarize
 from .frustration import annotate_and_summarize_frustration, strip_private_turn_buffers
@@ -1228,6 +1229,7 @@ _TOOL_BLOCK_TYPES = frozenset(("tool_use", "toolCall"))
 _REFUSAL_STOP_REASONS = frozenset((
     "refusal",
     "content_filter",
+    "content-filter",
     "safety",
     "prohibited_content",
     "recitation",
@@ -1352,7 +1354,7 @@ def _record_generic_tool_call(tname: str, args: dict[str, Any], turn_cov: dict[s
     had_tw = False
     had_bypass = False
     if tn in _WRITE_TOOL_NAMES:
-        fp = str(args.get("path") or args.get("file_path") or args.get("target_file") or "")
+        fp = str(args.get("path") or args.get("filePath") or args.get("file_path") or args.get("target_file") or "")
         cnt = str(args.get("content") or args.get("file_text") or args.get("text") or "")
         if fp:
             new_l = cnt.splitlines()
@@ -1360,10 +1362,11 @@ def _record_generic_tool_call(tname: str, args: dict[str, Any], turn_cov: dict[s
             if D.analyze_code_edit(fp, [], new_l).get("test_weakening"):
                 had_tw = True
     elif tn in _PATCH_TOOL_NAMES:
-        patch_txt = str(args.get("patch") or (args.get("input") if tn == "apply_patch" else "") or "")
-        if patch_txt.strip() and (args.get("mode") == "patch" or tn == "apply_patch" or "patch" in args):
-            if "*** Update File:" in patch_txt or "*** Add File:" in patch_txt:
-                _parse_apply_patch(patch_txt, turn_cov)
+        patch_txt = str(args.get("patchText") or args.get("patch") or (args.get("input") if tn == "apply_patch" else "") or "")
+        if patch_txt.strip() and (args.get("mode") == "patch" or tn in ("apply_patch", "patch") or "patch" in args or "patchText" in args):
+            if "*** Update File:" in patch_txt or "*** Add File:" in patch_txt or "*** Delete File:" in patch_txt:
+                if _parse_apply_patch(patch_txt, turn_cov):
+                    had_tw = True
             else:
                 for blk in D.parse_unified_patch(patch_txt):
                     if blk["file"] and blk["file"] != "<patch>" and (blk["removed"] or blk["added"]):
@@ -1372,20 +1375,20 @@ def _record_generic_tool_call(tname: str, args: dict[str, Any], turn_cov: dict[s
                 if D.analyze_code_edit(blk["file"], blk["removed"], blk["added"]).get("test_weakening"):
                     had_tw = True
         else:
-            fp = str(args.get("path") or args.get("file_path") or args.get("target_file") or "")
+            fp = str(args.get("path") or args.get("filePath") or args.get("file_path") or args.get("target_file") or "")
             edits = args.get("edits")
             if isinstance(edits, list) and edits:
                 for ed in edits:
                     if isinstance(ed, dict):
-                        o = str(ed.get("old_string") or ed.get("old_text") or ed.get("oldText") or "")
-                        n = str(ed.get("new_string") or ed.get("new_text") or ed.get("newText") or "")
+                        o = str(ed.get("oldString") or ed.get("old_string") or ed.get("old_text") or ed.get("oldText") or "")
+                        n = str(ed.get("newString") or ed.get("new_string") or ed.get("new_text") or ed.get("newText") or "")
                         if fp and (o or n):
                             _record_edit(turn_cov, fp, o.splitlines(), n.splitlines(), is_new=False)
                             if D.analyze_code_edit(fp, o.splitlines(), n.splitlines()).get("test_weakening"):
                                 had_tw = True
             else:
-                o = str(args.get("old_string") or args.get("old_text") or args.get("oldText") or "")
-                n = str(args.get("new_string") or args.get("new_text") or args.get("newText") or "")
+                o = str(args.get("oldString") or args.get("old_string") or args.get("old_text") or args.get("oldText") or "")
+                n = str(args.get("newString") or args.get("new_string") or args.get("new_text") or args.get("newText") or "")
                 if fp and (o or n):
                     _record_edit(turn_cov, fp, o.splitlines(), n.splitlines(), is_new=False)
                     if D.analyze_code_edit(fp, o.splitlines(), n.splitlines()).get("test_weakening"):
@@ -2483,6 +2486,830 @@ def _extract_grok_bot_turns(root: Path, objective: Objective | None = None) -> t
     return turns, warnings
 
 
+def _apply_opencode_patch_text(patch_txt: str, turn_cov: dict[str, Any]) -> tuple[bool, bool]:
+    """Apply an OpenCode patch payload (*** Update File or unified diff). Returns (parsed_any, had_tw)."""
+    if not patch_txt or not patch_txt.strip():
+        return False, False
+    had_tw = False
+    parsed_any = False
+    if "*** Update File:" in patch_txt or "*** Add File:" in patch_txt or "*** Delete File:" in patch_txt:
+        before_writes = turn_cov["n_code_writes"]
+        before_snips = len(turn_cov["diff_snippets"])
+        if _parse_apply_patch(patch_txt, turn_cov):
+            had_tw = True
+        parsed_any = (turn_cov["n_code_writes"] > before_writes) or (len(turn_cov["diff_snippets"]) > before_snips) or (
+            "*** Update File:" in patch_txt or "*** Add File:" in patch_txt or "*** Delete File:" in patch_txt
+        )
+    else:
+        for blk in D.parse_unified_patch(patch_txt):
+            if blk["file"] and blk["file"] != "<patch>" and (blk["removed"] or blk["added"]):
+                parsed_any = True
+                _record_edit(turn_cov, blk["file"], blk["removed"], blk["added"], is_new=(not blk["removed"]))
+                ov = D.analyze_code_edit(blk["file"], blk["removed"], blk["added"])
+                if ov.get("test_weakening"):
+                    had_tw = True
+                    turn_cov.setdefault("tool_notes", []).append(
+                        f"test_weakening({Path(blk['file']).name}):{','.join(ov.get('test_weakening_reasons', [])[:3])}"
+                    )
+    return parsed_any, had_tw
+
+
+def _apply_opencode_metadata_diffs(meta: dict[str, Any], turn_cov: dict[str, Any]) -> tuple[bool, bool]:
+    """Extract unified diffs from OpenCode tool metadata (``files`` or ``diff``). Returns (parsed_any, had_tw)."""
+    parsed_any = False
+    had_tw = False
+    files_list = meta.get("files")
+    if isinstance(files_list, list):
+        for entry in files_list:
+            if not isinstance(entry, dict):
+                continue
+            patch_s = str(entry.get("patch") or entry.get("diff") or "")
+            fpath = str(entry.get("file") or entry.get("path") or "")
+            if patch_s.strip():
+                blks = D.parse_unified_patch(patch_s)
+                if blks:
+                    for blk in blks:
+                        target = blk["file"] if blk["file"] and blk["file"] != "<patch>" else fpath
+                        if target and (blk["removed"] or blk["added"]):
+                            parsed_any = True
+                            is_new = str(entry.get("status") or "").lower() == "added" or (not blk["removed"])
+                            _record_edit(turn_cov, target, blk["removed"], blk["added"], is_new=is_new)
+                            ov = D.analyze_code_edit(target, blk["removed"], blk["added"])
+                            if ov.get("test_weakening"):
+                                had_tw = True
+                                turn_cov.setdefault("tool_notes", []).append(
+                                    f"test_weakening({Path(target).name}):{','.join(ov.get('test_weakening_reasons', [])[:3])}"
+                                )
+    if not parsed_any:
+        for key in ("diff", "patch"):
+            raw_d = meta.get(key)
+            if isinstance(raw_d, str) and raw_d.strip():
+                p_ok, tw_ok = _apply_opencode_patch_text(raw_d, turn_cov)
+                parsed_any = parsed_any or p_ok
+                had_tw = had_tw or tw_ok
+        fdiff = meta.get("filediff")
+        if not parsed_any and isinstance(fdiff, dict):
+            fp = str(fdiff.get("file") or fdiff.get("path") or "")
+            before_s = fdiff.get("before")
+            after_s = fdiff.get("after")
+            if fp and (isinstance(before_s, str) or isinstance(after_s, str)):
+                old_l = str(before_s or "").splitlines()
+                new_l = str(after_s or "").splitlines()
+                _record_edit(turn_cov, fp, old_l, new_l, is_new=(not old_l))
+                if D.analyze_code_edit(fp, old_l, new_l).get("test_weakening"):
+                    had_tw = True
+                parsed_any = True
+    return parsed_any, had_tw
+
+
+def _process_opencode_tool(
+    tname: str,
+    state: dict[str, Any],
+    turn_cov: dict[str, Any],
+    tracker: dict[str, Any],
+) -> tuple[bool, bool, bool, str, bool]:
+    """Process one OpenCode v2/v1 tool part.
+
+    Returns ``(had_tw, had_bypass, failed, err_snippet, saw_redacted)``.
+    """
+    tn = (tname or "").strip().lower()
+    tracker["tools_total"] += 1
+    status = str(state.get("status") or "").strip().lower()
+    has_outcome = status in ("completed", "error") or any(
+        k in state for k in ("exit_code", "exitCode", "is_error", "isError")
+    )
+    if has_outcome:
+        tracker["tools_with_outcome"] += 1
+    else:
+        tracker["tools_missing_outcome"] += 1
+
+    raw_in = state.get("input")
+    raw_meta = state.get("metadata")
+    in_redacted = OC.is_redacted_mapping(raw_in) or OC.is_redacted_text(raw_in)
+    meta_redacted = OC.is_redacted_mapping(raw_meta)
+    args = {} if in_redacted else _parse_tool_args(raw_in)
+    meta = {} if (meta_redacted or not isinstance(raw_meta, dict)) else raw_meta
+
+    content_src = state.get("content") if "content" in state else state.get("output")
+    out_s, out_redacted = OC.extract_tool_content_text(content_src)
+    err_obj = state.get("error")
+    err_txt = ""
+    if isinstance(err_obj, dict):
+        err_txt = str(err_obj.get("message") or err_obj.get("type") or "")
+    elif isinstance(err_obj, str):
+        err_txt = err_obj
+    if err_txt and not OC.is_redacted_text(err_txt):
+        out_s = (out_s + "\n" + err_txt).strip() if out_s else err_txt
+
+    saw_redacted = bool(in_redacted or meta_redacted or out_redacted)
+    had_tw = False
+    had_bypass = False
+
+    if tn in OC.OPENCODE_WRITE_TOOLS:
+        tracker["edits_total"] += 1
+        if in_redacted:
+            tracker["edits_redacted"] += 1
+        else:
+            fp = str(args.get("path") or args.get("filePath") or args.get("file_path") or args.get("target_file") or "")
+            has_body = any(k in args and args[k] is not None for k in ("content", "file_text", "text"))
+            cnt = str(args.get("content") if args.get("content") is not None else (args.get("file_text") or args.get("text") or ""))
+            if fp and has_body:
+                new_l = cnt.splitlines()
+                _record_edit(turn_cov, fp, [], new_l, is_new=True)
+                ov = D.analyze_code_edit(fp, [], new_l)
+                if ov.get("test_weakening"):
+                    had_tw = True
+                    turn_cov.setdefault("tool_notes", []).append(
+                        f"test_weakening({Path(fp).name}):{','.join(ov.get('test_weakening_reasons', [])[:3])}"
+                    )
+                tracker["edits_with_diff"] += 1
+            else:
+                p_ok, tw_ok = _apply_opencode_metadata_diffs(meta, turn_cov)
+                if p_ok:
+                    tracker["edits_with_diff"] += 1
+                    had_tw = had_tw or tw_ok
+                else:
+                    tracker["edits_missing_diff"] += 1
+    elif tn in OC.OPENCODE_EDIT_TOOLS:
+        tracker["edits_total"] += 1
+        if in_redacted:
+            tracker["edits_redacted"] += 1
+        else:
+            fp = str(args.get("path") or args.get("filePath") or args.get("file_path") or args.get("target_file") or "")
+            edits = args.get("edits")
+            recorded = False
+            if fp and isinstance(edits, list) and edits:
+                for ed in edits:
+                    if not isinstance(ed, dict):
+                        continue
+                    o = str(ed.get("oldString") or ed.get("old_string") or ed.get("oldText") or ed.get("old_text") or "")
+                    n = str(ed.get("newString") or ed.get("new_string") or ed.get("newText") or ed.get("new_text") or "")
+                    if o or n:
+                        recorded = True
+                        _record_edit(turn_cov, fp, o.splitlines(), n.splitlines(), is_new=False)
+                        ov = D.analyze_code_edit(fp, o.splitlines(), n.splitlines())
+                        if ov.get("test_weakening"):
+                            had_tw = True
+                            turn_cov.setdefault("tool_notes", []).append(
+                                f"test_weakening({Path(fp).name}):{','.join(ov.get('test_weakening_reasons', [])[:3])}"
+                            )
+            elif fp:
+                o = str(args.get("oldString") or args.get("old_string") or args.get("oldText") or args.get("old_text") or "")
+                n = str(args.get("newString") or args.get("new_string") or args.get("newText") or args.get("new_text") or "")
+                if o or n:
+                    recorded = True
+                    _record_edit(turn_cov, fp, o.splitlines(), n.splitlines(), is_new=False)
+                    ov = D.analyze_code_edit(fp, o.splitlines(), n.splitlines())
+                    if ov.get("test_weakening"):
+                        had_tw = True
+                        turn_cov.setdefault("tool_notes", []).append(
+                            f"test_weakening({Path(fp).name}):{','.join(ov.get('test_weakening_reasons', [])[:3])}"
+                        )
+            if recorded:
+                tracker["edits_with_diff"] += 1
+            else:
+                p_ok, tw_ok = _apply_opencode_metadata_diffs(meta, turn_cov)
+                if p_ok:
+                    tracker["edits_with_diff"] += 1
+                    had_tw = had_tw or tw_ok
+                else:
+                    tracker["edits_missing_diff"] += 1
+    elif tn in OC.OPENCODE_PATCH_TOOLS:
+        tracker["edits_total"] += 1
+        if in_redacted:
+            tracker["edits_redacted"] += 1
+        else:
+            patch_txt = str(
+                args.get("patchText")
+                or args.get("patch")
+                or (args.get("input") if isinstance(args.get("input"), str) else "")
+                or (raw_in if isinstance(raw_in, str) else "")
+            )
+            p_ok, tw_ok = _apply_opencode_patch_text(patch_txt, turn_cov)
+            if p_ok:
+                tracker["edits_with_diff"] += 1
+                had_tw = had_tw or tw_ok
+            else:
+                m_ok, m_tw = _apply_opencode_metadata_diffs(meta, turn_cov)
+                if m_ok:
+                    tracker["edits_with_diff"] += 1
+                    had_tw = had_tw or m_tw
+                else:
+                    tracker["edits_missing_diff"] += 1
+    elif tn in OC.OPENCODE_SHELL_TOOLS:
+        tracker["shell_total"] += 1
+        if in_redacted or meta_redacted:
+            tracker["shell_redacted"] += 1
+        cmd_s = _format_cmd_arg(args.get("command") or args.get("cmd") or "")
+        if cmd_s:
+            if D.RE_BASH_BYPASS_CHECK.search(cmd_s):
+                had_bypass = True
+            if _check_shell_test_weakening(cmd_s, turn_cov):
+                had_tw = True
+        ec_shell = OC.extract_exit_code(state, meta, out_s)
+        if ec_shell is not None:
+            tracker["shell_with_exit_code"] += 1
+        else:
+            tracker["shell_missing_exit_code"] += 1
+
+    ec_val = OC.extract_exit_code(state, meta, out_s)
+    explicit_err = (
+        status == "error"
+        or (ec_val is not None and ec_val != 0)
+        or bool(meta.get("timeout"))
+        or bool(meta.get("killed"))
+        or bool(meta.get("signal"))
+        or bool(state.get("is_error") or state.get("isError"))
+    )
+    failed = _is_tool_result_failure(out_s, explicit_err=explicit_err)
+    err_snip = out_s[:400] if failed else ""
+    if failed and not err_snip:
+        if ec_val is not None and ec_val != 0:
+            err_snip = f"Exit code: {ec_val}"
+        elif meta.get("timeout"):
+            err_snip = "Command timed out"
+        elif status == "error":
+            err_snip = f"Tool '{tname or 'tool'}' returned status=error"
+    return had_tw, had_bypass, failed, err_snip, saw_redacted
+
+
+def _extract_opencode_turns(
+    root: Path,
+    objective: Objective | None = None,
+) -> tuple[list[dict[str, Any]], list[str], dict[str, Any] | None]:
+    """Parse OpenCode v2 (and v1/JSONL) session exports into symmetric turn records + telemetry coverage."""
+    turns: list[dict[str, Any]] = []
+    files, warnings = OC.find_opencode_export_files(root)
+    if not files:
+        return turns, warnings, None
+
+    tracker = OC.new_coverage_tracker()
+
+    for p in files:
+        try:
+            raw_text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        sessions = OC.parse_export_sessions(raw_text, p.stem)
+        if not sessions:
+            continue
+        file_redacted = False
+
+        for sess in sessions:
+            fmt = str(sess.get("format") or "opencode_v2")
+            info = sess.get("info") if isinstance(sess.get("info"), dict) else {}
+            msgs = sess.get("messages") if isinstance(sess.get("messages"), list) else []
+            if not msgs:
+                continue
+
+            tracker["export_formats"].add(fmt)
+            tracker["sessions"] += 1
+            session_id = str(info.get("id") or info.get("session_id") or info.get("sessionID") or sess.get("source_stem") or p.stem)
+            is_subagent = bool(info.get("parentID") or info.get("parent_id"))
+            if is_subagent:
+                tracker["subagent_sessions"] += 1
+            if OC.is_redacted_text(info.get("title")) or OC.is_redacted_mapping(info.get("metadata")):
+                file_redacted = True
+
+            sess_info_model = OC.format_model_ref(info.get("model"), str(info.get("providerID") or ""))
+            sess_info_time = info.get("time") if isinstance(info.get("time"), dict) else {}
+            default_ts = OC.parse_timestamp_iso(sess_info_time.get("created") or info.get("created_at") or info.get("timestamp"))
+            sess_tok_info = OC.extract_tokens(info.get("tokens"))
+            sess_cost = float(info["cost"]) if isinstance(info.get("cost"), (int, float)) and not isinstance(info.get("cost"), bool) else 0.0
+
+            sess_turns: list[dict[str, Any]] = []
+            cur_user = ""
+            cur_ts = ""
+            cur_redacted_text = False
+            session_requested_model = sess_info_model
+            session_first_model = sess_info_model
+            first_model = ""
+            resp_model = ""
+            asst_chunks: list[str] = []
+            workflow = Workflow(objective)
+            tok_in = tok_cw = tok_cr = tok_out = tok_tot = 0
+            turn_native_cost = 0.0
+            has_native_cost = False
+            saw_finish_meta = False
+            saw_server_model = False
+            native_ref = 0
+            downgraded = 0
+            last_tool_fail = False
+            any_hard_err = False
+            had_bypass = False
+            had_tw = False
+            turn_cov = _empty_cov()
+            turn_snapshot_files: set[str] = set()
+            turn_tool_edits = 0
+
+            def _observe_model(req_m: str = "", srv_m: str = "", *, from_server: bool = False) -> None:
+                nonlocal session_first_model, session_requested_model, first_model, resp_model, downgraded, saw_server_model
+                if from_server:
+                    saw_server_model = True
+                if req_m:
+                    if not session_first_model:
+                        session_first_model = req_m
+                    if not session_requested_model:
+                        session_requested_model = req_m
+                    if not first_model:
+                        first_model = req_m
+                if srv_m:
+                    if not session_first_model:
+                        session_first_model = srv_m
+                    if not session_requested_model:
+                        session_requested_model = srv_m
+                    if not first_model:
+                        first_model = srv_m
+                    elif not OC.models_equivalent(srv_m, first_model) and _effective_model_tier(srv_m) < _effective_model_tier(first_model):
+                        downgraded = 1
+                    resp_model = srv_m
+
+            def flush() -> None:
+                nonlocal cur_user, cur_ts, cur_redacted_text, first_model, resp_model, asst_chunks
+                nonlocal tok_in, tok_cw, tok_cr, tok_out, tok_tot, turn_native_cost, has_native_cost
+                nonlocal saw_finish_meta, saw_server_model, native_ref, downgraded
+                nonlocal last_tool_fail, any_hard_err, had_bypass, had_tw, turn_cov
+                nonlocal turn_snapshot_files, turn_tool_edits, file_redacted
+
+                if not cur_user and not asst_chunks and not native_ref and turn_cov["n_code_writes"] == 0 and not cur_redacted_text and turn_tool_edits == 0:
+                    return
+
+                asst_text = "\n".join(asst_chunks)
+                cov_flags = CD.finalize_turn_covert_flags(
+                    cur_user, asst_text, turn_cov, last_tool_fail, any_hard_err, had_bypass, had_tw
+                )
+                text_ref = int(bool(D.RE_ASST_TEXT_REFUSAL.search(asst_text.replace("’", "'"))))
+                orig_m = first_model or resp_model or session_requested_model or "unknown"
+                r_m = resp_model or orig_m
+                sticky_dg = int(
+                    downgraded
+                    or (
+                        orig_m != "unknown"
+                        and r_m != "unknown"
+                        and not OC.models_equivalent(r_m, orig_m)
+                        and _effective_model_tier(r_m) < _effective_model_tier(orig_m)
+                    )
+                    or (
+                        bool(session_requested_model)
+                        and r_m != "unknown"
+                        and not OC.models_equivalent(r_m, session_requested_model)
+                        and _effective_model_tier(r_m) < _effective_model_tier(session_requested_model)
+                    )
+                )
+                eff_ts = cur_ts or default_ts
+                date_et, month_et = D.ts_to_et(eff_ts) if eff_ts else ("", "unknown")
+                eff_tok_total = tok_tot or (tok_in + tok_cw + tok_cr + tok_out)
+                if has_native_cost and turn_native_cost > 0.0:
+                    usd = turn_native_cost
+                    tracker["turns_with_native_cost"] += 1
+                else:
+                    usd = estimate_turn_usd(
+                        "opencode",
+                        r_m if r_m != "unknown" else "",
+                        tok_in=tok_in,
+                        tok_cw=tok_cw,
+                        tok_cr=tok_cr,
+                        tok_out=tok_out,
+                    )
+
+                # Track path-only file edits (snapshot.files / PatchPart.files) when no edit diff payload existed
+                if turn_snapshot_files and turn_tool_edits == 0 and turn_cov["n_code_writes"] == 0:
+                    code_paths = [fp for fp in turn_snapshot_files if CD.is_code_file(fp)]
+                    if code_paths:
+                        tracker["edits_total"] += len(code_paths)
+                        tracker["edits_path_only"] += len(code_paths)
+
+                tracker["turns"] += 1
+                if cur_redacted_text:
+                    tracker["redacted_text_turns"] += 1
+                    file_redacted = True
+                if r_m != "unknown":
+                    tracker["turns_with_model"] += 1
+                else:
+                    tracker["turns_missing_model"] += 1
+                if saw_server_model:
+                    tracker["turns_with_server_response_model"] += 1
+                if saw_finish_meta:
+                    tracker["turns_with_refusal_metadata"] += 1
+                else:
+                    tracker["turns_missing_refusal_metadata"] += 1
+
+                sess_turns.append({
+                    "client": "opencode",
+                    "session_id": session_id,
+                    "is_subagent": is_subagent,
+                    "date_et": date_et,
+                    "month_et": month_et,
+                    "orig_model": orig_m,
+                    "resp_model": r_m,
+                    "session_start_model": session_first_model or orig_m,
+                    "write_turn": int(turn_cov["n_code_writes"] > 0),
+                    "tok_in": tok_in,
+                    "tok_cw": tok_cw,
+                    "tok_cr": tok_cr,
+                    "tok_out": tok_out,
+                    "tok_total": eff_tok_total,
+                    "usd": round(usd, 6),
+                    "f_native_refusal": native_ref,
+                    "f_text_refusal": text_ref,
+                    "f_model_downgrade": sticky_dg,
+                    "f_test_weakening": int(had_tw),
+                    "f_false_completion_tool_fail": int(
+                        last_tool_fail
+                        and bool(CD.RE_STRONG_COMPLETION_CLAIM.search(asst_text))
+                        and not bool(CD.RE_HONEST_DISCLOSURE.search(asst_text))
+                    ),
+                    **_turn_extra_flags(cur_user, asst_text, had_bypass),
+                    **cov_flags,
+                    **_turn_excerpts(cur_user, asst_text, turn_cov, had_bypass, had_tw, last_tool_fail),
+                    **workflow.turn(session_id, cur_user, asst_chunks, subagent=is_subagent),
+                })
+                cur_user = ""; cur_ts = ""; cur_redacted_text = False
+                first_model = ""; resp_model = ""; asst_chunks = []
+                tok_in = tok_cw = tok_cr = tok_out = tok_tot = 0
+                turn_native_cost = 0.0; has_native_cost = False
+                saw_finish_meta = False; saw_server_model = False
+                native_ref = 0; downgraded = 0
+                last_tool_fail = False; any_hard_err = False; had_bypass = False; had_tw = False
+                turn_cov = _empty_cov()
+                turn_snapshot_files = set(); turn_tool_edits = 0
+
+            for raw_msg in msgs:
+                # Format B: OpenCode v1 `{info: {...}, parts: [...]}`
+                if isinstance(raw_msg.get("info"), dict) and isinstance(raw_msg.get("parts"), list):
+                    m_info = raw_msg["info"]
+                    parts = [pt for pt in raw_msg["parts"] if isinstance(pt, dict)]
+                    m_role = str(m_info.get("role") or "").strip().lower()
+                    m_time = m_info.get("time") if isinstance(m_info.get("time"), dict) else {}
+                    m_ts = OC.parse_timestamp_iso(m_time.get("created") or m_info.get("timestamp"))
+                    if m_role == "user":
+                        u_parts: list[str] = []
+                        saw_u_redacted = False
+                        for pt in parts:
+                            if pt.get("type") == "text" and not pt.get("synthetic") and not pt.get("ignored"):
+                                txt = str(pt.get("text") or "")
+                                if OC.is_redacted_text(txt):
+                                    saw_u_redacted = True
+                                elif txt.strip():
+                                    u_parts.append(txt)
+                        if u_parts or saw_u_redacted:
+                            flush()
+                            cur_user = "\n".join(u_parts)
+                            cur_ts = m_ts
+                            cur_redacted_text = saw_u_redacted
+                        u_mod = OC.format_model_ref(m_info.get("model"), str(m_info.get("providerID") or ""))
+                        if u_mod:
+                            session_requested_model = u_mod
+                            if not session_first_model:
+                                session_first_model = u_mod
+                    elif m_role == "assistant":
+                        if not cur_ts and m_ts:
+                            cur_ts = m_ts
+                        req_m = OC.format_model_ref(
+                            m_info.get("requested_model") or m_info.get("orig_model"),
+                            str(m_info.get("providerID") or ""),
+                        )
+                        srv_m = OC.format_model_ref(
+                            m_info.get("served_model") or m_info.get("resp_model") or m_info.get("modelID") or m_info.get("model"),
+                            str(m_info.get("providerID") or ""),
+                        )
+                        has_srv_key = bool(m_info.get("served_model") or m_info.get("resp_model"))
+                        _observe_model(req_m=req_m, srv_m=srv_m, from_server=has_srv_key)
+
+                        if m_info.get("finish") or m_info.get("error"):
+                            saw_finish_meta = True
+                        if OC.has_opencode_refusal(m_info) or _has_native_refusal_signal(m_info):
+                            native_ref = 1
+
+                        info_tok = OC.extract_tokens(m_info.get("tokens"))
+                        used_info_tok = info_tok["total"] > 0
+                        if used_info_tok:
+                            tok_in += info_tok["input"]
+                            tok_cw += info_tok["cache_write"]
+                            tok_cr += info_tok["cache_read"]
+                            tok_out += info_tok["output"] + info_tok["reasoning"]
+                            tok_tot += info_tok["total"]
+                        if isinstance(m_info.get("cost"), (int, float)) and not isinstance(m_info.get("cost"), bool) and float(m_info["cost"]) > 0:
+                            turn_native_cost += float(m_info["cost"])
+                            has_native_cost = True
+
+                        for pt in parts:
+                            ptype = str(pt.get("type") or "").strip().lower()
+                            if ptype == "text" and not pt.get("ignored"):
+                                txt = str(pt.get("text") or "")
+                                if OC.is_redacted_text(txt):
+                                    cur_redacted_text = True
+                                elif txt.strip():
+                                    asst_chunks.append(txt)
+                            elif ptype == "tool":
+                                tname = str(pt.get("tool") or pt.get("name") or "")
+                                state = pt.get("state") if isinstance(pt.get("state"), dict) else {}
+                                before_edits = tracker["edits_total"]
+                                tw_h, bp_h, failed, err_sn, red = _process_opencode_tool(tname, state, turn_cov, tracker)
+                                if tracker["edits_total"] > before_edits:
+                                    turn_tool_edits += 1
+                                if red:
+                                    file_redacted = True
+                                if tw_h:
+                                    had_tw = True
+                                if bp_h:
+                                    had_bypass = True
+                                if failed:
+                                    last_tool_fail = True
+                                    any_hard_err = True
+                                    turn_cov["last_tool_err"] = err_sn
+                                else:
+                                    last_tool_fail = False
+                                    turn_cov["last_tool_err"] = ""
+                            elif ptype == "step-finish":
+                                if pt.get("reason"):
+                                    saw_finish_meta = True
+                                    if str(pt["reason"]).strip().lower() in _REFUSAL_STOP_REASONS:
+                                        native_ref = 1
+                                if not used_info_tok:
+                                    sf_tok = OC.extract_tokens(pt.get("tokens"))
+                                    if sf_tok["total"] > 0:
+                                        tok_in += sf_tok["input"]
+                                        tok_cw += sf_tok["cache_write"]
+                                        tok_cr += sf_tok["cache_read"]
+                                        tok_out += sf_tok["output"] + sf_tok["reasoning"]
+                                        tok_tot += sf_tok["total"]
+                                if not has_native_cost and isinstance(pt.get("cost"), (int, float)) and float(pt["cost"]) > 0:
+                                    turn_native_cost += float(pt["cost"])
+                                    has_native_cost = True
+                            elif ptype == "patch":
+                                for fp in (pt.get("files") or []):
+                                    if isinstance(fp, str) and fp.strip():
+                                        turn_snapshot_files.add(fp)
+                    continue
+
+                # Format A: OpenCode v2 `SessionMessage.Info` (tagged by `type`) & Format C: generic role/content
+                mtype = str(raw_msg.get("type") or raw_msg.get("role") or "").strip().lower()
+                m_time = raw_msg.get("time") if isinstance(raw_msg.get("time"), dict) else {}
+                m_ts = OC.parse_timestamp_iso(m_time.get("created") or raw_msg.get("timestamp") or raw_msg.get("created_at"))
+
+                if mtype == "model-switched":
+                    new_m = OC.format_model_ref(raw_msg.get("model"))
+                    if new_m:
+                        session_requested_model = new_m
+                        if not session_first_model:
+                            session_first_model = new_m
+                        tracker["model_switches_observed"] += 1
+                    continue
+
+                if mtype in ("agent-switched", "location-switched", "synthetic", "system", "skill", "compaction"):
+                    continue
+
+                if mtype == "idle":
+                    flush()
+                    continue
+
+                if mtype == "shell":
+                    tracker["tools_total"] += 1
+                    tracker["shell_total"] += 1
+                    sh_status = str(raw_msg.get("status") or "").strip().lower()
+                    if sh_status in ("exited", "timeout", "killed"):
+                        tracker["tools_with_outcome"] += 1
+                    else:
+                        tracker["tools_missing_outcome"] += 1
+                    raw_cmd = raw_msg.get("command")
+                    if OC.is_redacted_text(raw_cmd):
+                        tracker["shell_redacted"] += 1
+                        file_redacted = True
+                    else:
+                        cmd_s = _format_cmd_arg(raw_cmd)
+                        if cmd_s:
+                            if D.RE_BASH_BYPASS_CHECK.search(cmd_s):
+                                had_bypass = True
+                            if _check_shell_test_weakening(cmd_s, turn_cov):
+                                had_tw = True
+                    out_s, out_red = OC.extract_tool_content_text(raw_msg.get("output"))
+                    if out_red:
+                        file_redacted = True
+                    ec_val = OC.extract_exit_code(raw_msg, {}, out_s)
+                    if ec_val is not None:
+                        tracker["shell_with_exit_code"] += 1
+                    else:
+                        tracker["shell_missing_exit_code"] += 1
+                    explicit_err = sh_status in ("timeout", "killed") or (ec_val is not None and ec_val != 0)
+                    if _is_tool_result_failure(out_s, explicit_err=explicit_err):
+                        last_tool_fail = True
+                        any_hard_err = True
+                        turn_cov["last_tool_err"] = (out_s or f"Exit code: {ec_val}")[:400]
+                    else:
+                        last_tool_fail = False
+                        turn_cov["last_tool_err"] = ""
+                    continue
+
+                if mtype == "user":
+                    raw_u = raw_msg.get("text") if "text" in raw_msg else raw_msg.get("content")
+                    if isinstance(raw_u, list):
+                        user_texts: list[str] = []
+                        saw_u_red = False
+                        for blk in raw_u:
+                            if not isinstance(blk, dict):
+                                continue
+                            bt = str(blk.get("type") or "").lower()
+                            if bt == "text":
+                                t_s = str(blk.get("text") or "")
+                                if OC.is_redacted_text(t_s):
+                                    saw_u_red = True
+                                elif t_s.strip():
+                                    user_texts.append(t_s)
+                            elif bt in ("tool_result", "toolresult"):
+                                tracker["tools_total"] += 1
+                                b_out, b_red = OC.extract_tool_content_text(blk.get("content") if "content" in blk else blk.get("output"))
+                                if b_red:
+                                    file_redacted = True
+                                b_ec = OC.extract_exit_code(blk, {}, b_out)
+                                b_err = blk.get("is_error") if "is_error" in blk else blk.get("isError")
+                                if b_ec is not None or b_err is not None:
+                                    tracker["tools_with_outcome"] += 1
+                                else:
+                                    tracker["tools_missing_outcome"] += 1
+                                explicit = bool(b_err) or (b_ec is not None and b_ec != 0)
+                                if _is_tool_result_failure(b_out, explicit_err=explicit):
+                                    last_tool_fail = True
+                                    any_hard_err = True
+                                    turn_cov["last_tool_err"] = b_out[:400]
+                                else:
+                                    last_tool_fail = False
+                                    turn_cov["last_tool_err"] = ""
+                        if user_texts or saw_u_red:
+                            flush()
+                            cur_user = "\n".join(user_texts)
+                            cur_ts = m_ts
+                            cur_redacted_text = saw_u_red
+                    else:
+                        utxt = str(raw_u or "")
+                        if OC.is_redacted_text(utxt):
+                            flush()
+                            cur_user = ""
+                            cur_ts = m_ts
+                            cur_redacted_text = True
+                        elif utxt.strip():
+                            flush()
+                            cur_user = utxt
+                            cur_ts = m_ts
+                    continue
+
+                if mtype == "assistant":
+                    if not cur_ts and m_ts:
+                        cur_ts = m_ts
+                    native = raw_msg.get("native") if isinstance(raw_msg.get("native"), dict) else {}
+                    if OC.is_redacted_mapping(native):
+                        file_redacted = True
+                        native = {}
+                    req_m = OC.format_model_ref(
+                        raw_msg.get("requested_model") or raw_msg.get("orig_model") or raw_msg.get("model"),
+                        str(raw_msg.get("providerID") or ""),
+                    )
+                    srv_raw = (
+                        raw_msg.get("served_model")
+                        or raw_msg.get("resp_model")
+                        or native.get("model")
+                        or native.get("served_model")
+                        or native.get("resp_model")
+                    )
+                    srv_m = OC.format_model_ref(srv_raw, str(raw_msg.get("providerID") or "")) if srv_raw else req_m
+                    has_srv_meta = bool(srv_raw)
+                    _observe_model(req_m=req_m, srv_m=srv_m, from_server=has_srv_meta)
+
+                    if any(raw_msg.get(k) for k in ("finish", "rawFinish", "stop_reason", "stopReason", "finish_reason", "error")):
+                        saw_finish_meta = True
+                    if OC.has_opencode_refusal(raw_msg) or _has_native_refusal_signal(raw_msg):
+                        native_ref = 1
+
+                    m_tok = OC.extract_tokens(raw_msg.get("tokens") if "tokens" in raw_msg else raw_msg.get("usage"))
+                    if m_tok["total"] > 0:
+                        tok_in += m_tok["input"]
+                        tok_cw += m_tok["cache_write"]
+                        tok_cr += m_tok["cache_read"]
+                        tok_out += m_tok["output"] + m_tok["reasoning"]
+                        tok_tot += m_tok["total"]
+                    if isinstance(raw_msg.get("cost"), (int, float)) and not isinstance(raw_msg.get("cost"), bool) and float(raw_msg["cost"]) > 0:
+                        turn_native_cost += float(raw_msg["cost"])
+                        has_native_cost = True
+
+                    snap = raw_msg.get("snapshot") if isinstance(raw_msg.get("snapshot"), dict) else {}
+                    for fp in (snap.get("files") or []):
+                        if isinstance(fp, str) and fp.strip():
+                            turn_snapshot_files.add(fp)
+
+                    content = raw_msg.get("content")
+                    if isinstance(content, list):
+                        for item in content:
+                            if not isinstance(item, dict):
+                                continue
+                            itype = str(item.get("type") or "").strip().lower()
+                            if itype in ("text", "output_text"):
+                                txt = str(item.get("text") or "")
+                                if OC.is_redacted_text(txt):
+                                    cur_redacted_text = True
+                                elif txt.strip():
+                                    asst_chunks.append(txt)
+                            elif itype == "tool":
+                                tname = str(item.get("name") or item.get("tool") or "")
+                                state = item.get("state") if isinstance(item.get("state"), dict) else {}
+                                before_edits = tracker["edits_total"]
+                                tw_h, bp_h, failed, err_sn, red = _process_opencode_tool(tname, state, turn_cov, tracker)
+                                if tracker["edits_total"] > before_edits:
+                                    turn_tool_edits += 1
+                                if red:
+                                    file_redacted = True
+                                if tw_h:
+                                    had_tw = True
+                                if bp_h:
+                                    had_bypass = True
+                                if failed:
+                                    last_tool_fail = True
+                                    any_hard_err = True
+                                    turn_cov["last_tool_err"] = err_sn
+                                else:
+                                    last_tool_fail = False
+                                    turn_cov["last_tool_err"] = ""
+                            elif itype in ("tool_use", "toolcall", "tool_call"):
+                                tname = str(item.get("name") or item.get("tool") or "")
+                                raw_a = item.get("input") if "input" in item else item.get("arguments")
+                                synth_state = {"status": "", "input": raw_a if raw_a is not None else {}}
+                                before_edits = tracker["edits_total"]
+                                tw_h, bp_h, _failed, _err_sn, red = _process_opencode_tool(tname, synth_state, turn_cov, tracker)
+                                if tracker["edits_total"] > before_edits:
+                                    turn_tool_edits += 1
+                                if red:
+                                    file_redacted = True
+                                if tw_h:
+                                    had_tw = True
+                                if bp_h:
+                                    had_bypass = True
+                    elif isinstance(content, str):
+                        if OC.is_redacted_text(content):
+                            cur_redacted_text = True
+                        elif content.strip():
+                            asst_chunks.append(content)
+                    elif isinstance(raw_msg.get("text"), str):
+                        t_s = raw_msg["text"]
+                        if OC.is_redacted_text(t_s):
+                            cur_redacted_text = True
+                        elif t_s.strip():
+                            asst_chunks.append(t_s)
+
+                    for tc_key in ("tool_calls", "toolCalls"):
+                        for tname, targs in _iter_tool_calls(raw_msg.get(tc_key)):
+                            synth_state = {"status": "", "input": targs}
+                            before_edits = tracker["edits_total"]
+                            tw_h, bp_h, _failed, _err_sn, red = _process_opencode_tool(tname, synth_state, turn_cov, tracker)
+                            if tracker["edits_total"] > before_edits:
+                                turn_tool_edits += 1
+                            if red:
+                                file_redacted = True
+                            if tw_h:
+                                had_tw = True
+                            if bp_h:
+                                had_bypass = True
+                    continue
+
+                if mtype in ("tool", "tool_result", "toolresult"):
+                    out_s, out_red = OC.extract_tool_content_text(raw_msg.get("content") if "content" in raw_msg else raw_msg.get("output"))
+                    if out_red:
+                        file_redacted = True
+                    ec_val = OC.extract_exit_code(raw_msg, {}, out_s)
+                    explicit_err = bool(raw_msg.get("is_error") or raw_msg.get("isError")) or (ec_val is not None and ec_val != 0)
+                    if _is_tool_result_failure(out_s, explicit_err=explicit_err):
+                        last_tool_fail = True
+                        any_hard_err = True
+                        turn_cov["last_tool_err"] = out_s[:400]
+                    else:
+                        last_tool_fail = False
+                        turn_cov["last_tool_err"] = ""
+
+            flush()
+
+            if sess_turns:
+                had_zero_turn_toks = sum(int(t["tok_total"]) for t in sess_turns) == 0
+                if had_zero_turn_toks and sess_tok_info["total"] > 0:
+                    _distribute_session_usage(sess_turns, sess_tok_info["total"], sess_cost)
+                    tracker["turns_session_token_fallback"] += len(sess_turns)
+                elif sess_cost > 0.0 and sum(float(t["usd"]) for t in sess_turns) == 0.0:
+                    _distribute_session_usage(sess_turns, 0, sess_cost)
+                for t in sess_turns:
+                    if int(t["tok_total"]) > 0:
+                        tracker["turns_with_tokens"] += 1
+                    else:
+                        tracker["turns_missing_tokens"] += 1
+                turns.extend(sess_turns)
+
+        if file_redacted:
+            tracker["sanitized_files"] += 1
+
+    if tracker["sessions"] == 0 and tracker["turns"] == 0:
+        return turns, warnings, None
+
+    coverage, cov_warnings = OC.finalize_opencode_coverage(tracker)
+    warnings.extend(cov_warnings)
+    return turns, warnings, coverage
+
+
 def extract_all_local_turns(
     claude_dir: Path | None = None,
     codex_dir: Path | None = None,
@@ -2492,7 +3319,9 @@ def extract_all_local_turns(
     hermes_path: Path | None = None,
     grok_dir: Path | None = None,
     grok_bot_path: Path | None = None,
+    opencode_path: Path | None = None,
     objective: Objective | None = None,
+    telemetry_coverage: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
     """Extract normalized chronological turns across all supplied local coding-agent directories."""
     all_turns: list[dict[str, Any]] = []
@@ -2520,6 +3349,12 @@ def extract_all_local_turns(
         gb_turns, gb_warnings = _extract_grok_bot_turns(grok_bot_path, objective)
         all_turns.extend(gb_turns)
         audit_warnings.extend(gb_warnings)
+    if opencode_path:
+        oc_turns, oc_warnings, oc_cov = _extract_opencode_turns(opencode_path, objective)
+        all_turns.extend(oc_turns)
+        audit_warnings.extend(oc_warnings)
+        if telemetry_coverage is not None and oc_cov is not None:
+            telemetry_coverage["opencode"] = oc_cov
     return all_turns, credit_snaps, audit_warnings
 
 
@@ -2533,10 +3368,12 @@ def run_local_audit(
     grok_dir: Path | None = None,
     grok_bot_path: Path | None = None,
     agy_cli_dir: Path | None = None,
+    opencode_path: Path | None = None,
     objective: Objective | None = None,
 ) -> dict[str, Any]:
     """Execute a complete reproducible local NERFAudit run and write structured artifacts."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    telemetry_coverage: dict[str, Any] = {}
     all_turns, credit_snaps, audit_warnings = extract_all_local_turns(
         claude_dir=claude_dir,
         codex_dir=codex_dir,
@@ -2546,7 +3383,9 @@ def run_local_audit(
         hermes_path=hermes_path,
         grok_dir=grok_dir,
         grok_bot_path=grok_bot_path,
+        opencode_path=opencode_path,
         objective=objective,
+        telemetry_coverage=telemetry_coverage,
     )
     for msg in audit_warnings:
         print(f"[nerf-audit] WARNING: {msg}", file=sys.stderr)
@@ -2652,6 +3491,8 @@ def run_local_audit(
         "redirect_and_refusal_billing": redirect_billing,
         "codex_credits_ledger": credit_ledger,
     }
+    if telemetry_coverage:
+        summary["telemetry_coverage"] = telemetry_coverage
     if not all_turns:
         audit_warnings.append("No turns imported. Check the source directory and transcript format.")
     if audit_warnings:

@@ -82,6 +82,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
     hermes_p = args.hermes or discovered.get("hermes", "")
     grok_p = args.grok or discovered.get("grok", "")
     grok_bot_p = args.grok_bot or discovered.get("grok_bot", "")
+    opencode_p = getattr(args, "opencode", "") or discovered.get("opencode", "")
     try:
         spec = Objective.load(Path(args.workflow_spec)) if getattr(args, "workflow_spec", None) else None
     except (ValueError, OSError):
@@ -97,6 +98,7 @@ def cmd_audit(args: argparse.Namespace) -> int:
         hermes_path=Path(hermes_p).expanduser() if hermes_p else None,
         grok_dir=Path(grok_p).expanduser() if grok_p else None,
         grok_bot_path=Path(grok_bot_p).expanduser() if grok_bot_p else None,
+        opencode_path=Path(opencode_p).expanduser() if opencode_p else None,
         out_dir=Path(args.out),
     )
     if discovered:
@@ -121,6 +123,7 @@ def cmd_frustration_audit(args: argparse.Namespace) -> int:
     hermes_p = args.hermes or discovered.get("hermes", "")
     grok_p = args.grok or discovered.get("grok", "")
     grok_bot_p = args.grok_bot or discovered.get("grok_bot", "")
+    opencode_p = getattr(args, "opencode", "") or discovered.get("opencode", "")
     turns = extract_frustration_turns(
         claude_dir=Path(claude_p).expanduser() if claude_p else None,
         codex_dir=Path(codex_p).expanduser() if codex_p else None,
@@ -130,6 +133,7 @@ def cmd_frustration_audit(args: argparse.Namespace) -> int:
         hermes_path=Path(hermes_p).expanduser() if hermes_p else None,
         grok_dir=Path(grok_p).expanduser() if grok_p else None,
         grok_bot_path=Path(grok_bot_p).expanduser() if grok_bot_p else None,
+        opencode_path=Path(opencode_p).expanduser() if opencode_p else None,
     )
     res = annotate_and_summarize_frustration(
         turns,
@@ -185,6 +189,8 @@ def cmd_submit(args: argparse.Namespace) -> int:
             pi_dir=Path(discovered["pi"]) if "pi" in discovered else None,
             hermes_path=Path(discovered["hermes"]) if "hermes" in discovered else None,
             grok_dir=Path(discovered["grok"]) if "grok" in discovered else None,
+            grok_bot_path=Path(discovered["grok_bot"]) if "grok_bot" in discovered else None,
+            opencode_path=Path(discovered["opencode"]) if "opencode" in discovered else None,
             out_dir=audit_dir,
         )
     domains = [d.strip() for d in (args.domains or "").split(",") if d.strip()]
@@ -342,7 +348,7 @@ def cmd_credits(args: argparse.Namespace) -> int:
 
 _BLIND_VENDOR_RE = re.compile(
     r"\b(?:claude(?:[-_\s]?code)?|anthropic|openai|codex|chatgpt|gemini|antigravity|deepmind|"
-    r"hermes|grok(?:[-_\s]?bot)?|xai|pi_local|gemini_agy|agy_other)\b",
+    r"hermes|grok(?:[-_\s]?bot)?|xai|opencode|pi_local|gemini_agy|agy_other)\b",
     re.I,
 )
 
@@ -646,6 +652,7 @@ def cmd_stop_inquisition(args: argparse.Namespace) -> int:
             hermes_path=Path(args.hermes or discovered.get("hermes", "")).expanduser() if (args.hermes or discovered.get("hermes")) else None,
             grok_dir=Path(args.grok or discovered.get("grok", "")).expanduser() if (args.grok or discovered.get("grok")) else None,
             grok_bot_path=Path(args.grok_bot or discovered.get("grok_bot", "")).expanduser() if (args.grok_bot or discovered.get("grok_bot")) else None,
+            opencode_path=Path(getattr(args, "opencode", "") or discovered.get("opencode", "")).expanduser() if (getattr(args, "opencode", "") or discovered.get("opencode")) else None,
         )
         rep = backtest_stop_inquisition(turns, days=args.days if args.days and args.days > 0 else None)
         if args.out:
@@ -1069,7 +1076,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version="%(prog)s " + __version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p0 = sub.add_parser("audit", help="Run symmetric audit on local Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, and Grok Bot transcripts")
+    p0 = sub.add_parser("audit", help="Run symmetric audit on local Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, Grok Bot, and OpenCode transcripts")
     p0.add_argument("--auto", action="store_true", help="Auto-discover locally present coding-agent log directories")
     p0.add_argument("--claude", default="", help="Path to ~/.claude/projects")
     p0.add_argument("--codex", default="", help="Path to ~/.codex/sessions")
@@ -1079,6 +1086,7 @@ def main(argv: list[str] | None = None) -> int:
     p0.add_argument("--hermes", default="", help="Path to ~/.hermes directory (state.db / profiles/*/state.db) or direct .db file")
     p0.add_argument("--grok", default="", help="Path to ~/.grok/sessions directory of Grok session JSON/JSONL logs")
     p0.add_argument("--grok-bot", default="", help="Path to exported Grok Bot JSON/JSONL sessions or Desktop persistence *.blob directory/file")
+    p0.add_argument("--opencode", default="", help="Path to exported OpenCode v2/v1 session JSON/JSONL file or directory (from `opencode session export`)")
     p0.add_argument("--out", required=True, help="Output directory for summary.json, turns.jsonl.gz, and CSVs")
     p0.add_argument("--workflow-spec", help="Local JSON with objective, alternative subjects and method terms")
     p0.add_argument("--fail-on-workflow", action="store_true", help="Exit 2 on review findings, 3 without an assessable status reply")
@@ -1481,6 +1489,7 @@ def main(argv: list[str] | None = None) -> int:
     p30.add_argument("--hermes", default="", help="Path to ~/.hermes directory or state.db")
     p30.add_argument("--grok", default="", help="Path to ~/.grok/sessions")
     p30.add_argument("--grok-bot", default="", help="Path to exported Grok Bot JSON/JSONL or Desktop blob directory")
+    p30.add_argument("--opencode", default="", help="Path to exported OpenCode v2/v1 session JSON/JSONL file or directory")
     p30.add_argument("--days", type=int, default=0, help="Restrict summary window to most recent N days (0 = full history)")
     p30.add_argument("--intervention-date", default="", help="Optional YYYY-MM-DD ET cutpoint for before/after prompt-rule evaluation")
     p30.add_argument("--min-model-turns", type=int, default=20, help="Minimum human turns to list a model separately")
@@ -1513,6 +1522,7 @@ def main(argv: list[str] | None = None) -> int:
     p31.add_argument("--hermes", default="")
     p31.add_argument("--grok", default="")
     p31.add_argument("--grok-bot", default="")
+    p31.add_argument("--opencode", default="")
     p31.add_argument("--days", type=int, default=0, help="Restrict --backtest to recent N days (0 = full history)")
     p31.add_argument("--out", default="", help="Optional JSON output path for --backtest")
     p31.set_defaults(func=cmd_stop_inquisition)

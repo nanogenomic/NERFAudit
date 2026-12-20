@@ -454,6 +454,17 @@ def discover_local_harnesses(home: Path | None = None) -> dict[str, str]:
                     break
             except OSError:
                 pass
+    for oc_cand in (
+        base / ".local" / "share" / "opencode" / "exports",
+        base / ".opencode" / "exports",
+    ):
+        if oc_cand.is_dir():
+            try:
+                if any(oc_cand.glob("*.json")) or any(oc_cand.glob("*.jsonl")):
+                    found["opencode"] = str(oc_cand)
+                    break
+            except OSError:
+                pass
     return found
 
 

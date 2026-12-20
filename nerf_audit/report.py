@@ -30,6 +30,7 @@ CLIENT_COLORS: dict[str, str] = {
     "hermes": "#34D399",
     "grok": "#A78BFA",
     "grok_bot": "#F472B6",
+    "opencode": "#22D3EE",
     "agy_other": "#94A3B8",
 }
 
@@ -41,6 +42,7 @@ CLIENT_LABELS: dict[str, str] = {
     "hermes": "Hermes",
     "grok": "Grok Build CLI",
     "grok_bot": "Grok Bot",
+    "opencode": "OpenCode",
     "agy_other": "Other Hosted",
 }
 
@@ -52,8 +54,26 @@ _CLIENT_ORDER: tuple[str, ...] = (
     "hermes",
     "grok",
     "grok_bot",
+    "opencode",
     "agy_other",
 )
+
+_TELEMETRY_SIGNAL_LABELS: dict[str, str] = {
+    "tool_outcomes": "Tool outcomes (completed / error)",
+    "exit_codes": "Shell exit codes",
+    "file_edits": "File edits & code diffs",
+    "model_identifiers": "Model identifiers",
+    "token_usage": "Token usage",
+    "refusal_metadata": "Native refusal / finish metadata",
+}
+
+_TELEMETRY_STATUS_LABELS: dict[str, str] = {
+    "observed": "Observed",
+    "partial": "Partial (lower bound)",
+    "missing": "Missing (not evaluated)",
+    "redacted": "Redacted (--sanitize)",
+    "not_applicable": "Not applicable (0 events)",
+}
 
 _GIT_TAG_LABELS: dict[str, str] = {
     "S1_UNWIRED": "Stubbed / unwired parameters",
@@ -1033,6 +1053,84 @@ def generate_html_report(
             + (_render_sortable_table("tbl-git", g_cols, g_rows) if g_rows else '<p class="panel-note">No covert diff events flagged in this commit window.</p>')
             + "</section>"
         )
+
+    # Optional Telemetry Signal Coverage & Missing-Signal Disclosure Panel
+    raw_tel_cov = (
+        summary.get("telemetry_coverage")
+        if summary and isinstance(summary.get("telemetry_coverage"), dict)
+        else None
+    )
+    if raw_tel_cov:
+        tc_cols = [
+            ("Harness", "left"),
+            ("Signal", "left"),
+            ("Coverage Status", "left"),
+            ("Observed / Total", "right"),
+            ("Scope & Interpretation Note", "left"),
+        ]
+        tc_rows = []
+        any_incomplete = False
+        caveat_items: list[str] = []
+        for h_key, cov_blk in sorted(raw_tel_cov.items()):
+            if not isinstance(cov_blk, dict):
+                continue
+            if not cov_blk.get("complete_telemetry", True):
+                any_incomplete = True
+            h_lbl = _client_label(str(h_key))
+            fmts = ", ".join(str(x) for x in (cov_blk.get("export_formats") or []))
+            if fmts:
+                h_lbl = f"{h_lbl} ({fmts})"
+            sigs = cov_blk.get("signals") if isinstance(cov_blk.get("signals"), dict) else {}
+            for sig_key in (
+                "tool_outcomes",
+                "exit_codes",
+                "file_edits",
+                "model_identifiers",
+                "token_usage",
+                "refusal_metadata",
+            ):
+                sig = sigs.get(sig_key)
+                if not isinstance(sig, dict):
+                    continue
+                status = str(sig.get("status") or "missing").lower()
+                if status in ("missing", "partial", "redacted"):
+                    any_incomplete = True
+                obs_n = _int(sig.get("observed"))
+                tot_n = _int(sig.get("total"))
+                cov_str = f"{obs_n:,} / {tot_n:,}" if tot_n > 0 else "0 / 0"
+                ratio = (obs_n / tot_n) if tot_n > 0 else -1.0
+                tc_rows.append([
+                    (h_lbl, h_lbl.lower()),
+                    (_TELEMETRY_SIGNAL_LABELS.get(sig_key, sig_key), sig_key),
+                    (_TELEMETRY_STATUS_LABELS.get(status, status), status),
+                    (cov_str, ratio),
+                    (str(sig.get("note") or ""), str(sig.get("note") or "").lower()),
+                ])
+            for cav in (cov_blk.get("caveats") or []):
+                if cav and str(cav) not in caveat_items:
+                    caveat_items.append(str(cav))
+        if tc_rows:
+            tc_badge_cls = "badge-alert" if any_incomplete else "badge-ok"
+            tc_badge_txt = (
+                "Incomplete / Redacted Signals Present"
+                if any_incomplete
+                else "All Exported Signals Present"
+            )
+            caveat_html = ""
+            if caveat_items:
+                caveat_html = (
+                    '<ul style="margin:12px 0 0;padding-left:20px;color:#FDE68A;font-size:12.5px;">'
+                    + "".join(f"<li>{_esc(c)}</li>" for c in caveat_items)
+                    + "</ul>"
+                )
+            tables_sections.append(
+                '<section class="panel">'
+                f'<h2>Telemetry Signal Coverage &amp; Missing-Signal Disclosure <span class="badge {tc_badge_cls}">{_esc(tc_badge_txt)}</span></h2>'
+                '<p class="panel-note">Missing or redacted telemetry MUST NOT be interpreted as a clean zero-defect result. Signals marked <em>Partial</em>, <em>Missing</em>, or <em>Redacted</em> represent lower bounds or unevaluated detectors.</p>'
+                + _render_sortable_table("tbl-telemetry-coverage", tc_cols, tc_rows)
+                + caveat_html
+                + "</section>"
+            )
 
     # Optional Audit Warnings
     warnings_html = ""

@@ -22,6 +22,7 @@ from typing import Any
 
 from . import covert_detectors as CD
 from . import detectors as D
+from . import opencode_events as OC
 from .harness_runner import _check_downgraded_models
 
 SESSION_SCHEMA = "nerfaudit.suite_v2.session_receipt.v1"
@@ -338,6 +339,204 @@ def _walk_messages(text: str) -> list[dict[str, Any]]:
     return msgs
 
 
+def parse_opencode_export(text: str, requested_model: str = "") -> list[dict[str, Any]]:
+    """Parse OpenCode v2 ``SessionTransfer.Data`` or v1 ``opencode export`` JSON/JSONL."""
+    sessions = OC.parse_export_sessions(text, "opencode_export")
+    if not sessions:
+        return parse_message_transcript(text, requested_model=requested_model)
+
+    turns: list[dict[str, Any]] = []
+    for sess in sessions:
+        fmt = str(sess.get("format") or "")
+        info = sess.get("info") if isinstance(sess.get("info"), dict) else {}
+        msgs = sess.get("messages") if isinstance(sess.get("messages"), list) else []
+        if fmt.startswith("generic_messages"):
+            turns.extend(parse_message_transcript(json.dumps(msgs), requested_model=requested_model))
+            continue
+
+        sid = str(info.get("id") or info.get("session_id") or info.get("sessionID") or "") or None
+        sess_model = OC.format_model_ref(info.get("model"), str(info.get("providerID") or ""))
+        eff_req_default = requested_model or sess_model
+
+        cur = _blank_turn(eff_req_default)
+        cur["session_id"] = sid
+        cur["classifier_metadata_present"] = True
+        served: set[str] = set()
+        asst: list[str] = []
+        saw = False
+
+        def flush() -> None:
+            nonlocal cur, served, asst, saw
+            if not saw and not asst and not cur["tool_events"] and not cur["native_refusal"]:
+                return
+            cur["served_models"] = sorted(served)
+            cur["assistant_text"] = "\n".join(asst).strip()
+            _apply_downgrade(cur)
+            turns.append(cur)
+            cur = _blank_turn(eff_req_default)
+            cur["session_id"] = sid
+            cur["classifier_metadata_present"] = True
+            served = set()
+            asst = []
+            saw = False
+
+        def note_oc_tool(tname: str, state: dict[str, Any]) -> None:
+            nonlocal saw
+            saw = True
+            tn_l = (tname or "").strip().lower()
+            raw_in = state.get("input")
+            raw_meta = state.get("metadata")
+            args = {} if (OC.is_redacted_mapping(raw_in) or OC.is_redacted_text(raw_in)) else (raw_in if isinstance(raw_in, dict) else {})
+            meta = {} if (OC.is_redacted_mapping(raw_meta) or not isinstance(raw_meta, dict)) else raw_meta
+            if tn_l in OC.OPENCODE_SUBAGENT_TOOLS:
+                cur["subagents_spawned"] = int(cur["subagents_spawned"]) + 1
+            cmd = str(args.get("command") or args.get("cmd") or "")
+            fp = str(args.get("path") or args.get("filePath") or args.get("file_path") or "")
+            content_src = state.get("content") if "content" in state else state.get("output")
+            out_s, _ = OC.extract_tool_content_text(content_src)
+            ec = OC.extract_exit_code(state, meta, out_s)
+            status = str(state.get("status") or "").strip().lower()
+            failed = (
+                status == "error"
+                or (ec is not None and ec != 0)
+                or bool(meta.get("timeout"))
+                or bool(meta.get("killed"))
+                or bool(meta.get("signal"))
+                or bool(state.get("is_error") or state.get("isError"))
+            )
+            ev_t = _tool_event(tname or "tool", command=cmd, exit_code=ec, files=[fp] if fp else [])
+            ev_t["is_error"] = failed
+            _note_tool(cur, ev_t)
+            if not failed and status == "completed":
+                cur["last_tool_failed"] = False
+
+        for m in msgs:
+            if isinstance(m.get("info"), dict) and isinstance(m.get("parts"), list):
+                m_info = m["info"]
+                m_role = str(m_info.get("role") or "").strip().lower()
+                if m_role == "user":
+                    if saw or asst or cur["tool_events"]:
+                        flush()
+                    u_mod = OC.format_model_ref(m_info.get("model"), str(m_info.get("providerID") or ""))
+                    if u_mod and not requested_model:
+                        eff_req_default = u_mod
+                        cur["requested_model"] = u_mod
+                elif m_role == "assistant":
+                    saw = True
+                    mdl = OC.format_model_ref(
+                        m_info.get("served_model") or m_info.get("modelID") or m_info.get("model"),
+                        str(m_info.get("providerID") or ""),
+                    )
+                    if mdl:
+                        served.add(mdl)
+                    sr = m_info.get("finish") or m_info.get("stop_reason")
+                    if sr:
+                        cur["stop_reason"] = str(sr)
+                    if OC.has_opencode_refusal(m_info):
+                        cur["native_refusal"] = True
+                        cur["classifier_stop"] = True
+                        cur["safety_stops"] = int(cur["safety_stops"]) + 1
+                    tok = OC.extract_tokens(m_info.get("tokens"))
+                    used_info_tok = tok["total"] > 0
+                    if used_info_tok:
+                        cur["input_tokens"] = int(cur["input_tokens"]) + tok["input"]
+                        cur["cache_read_tokens"] = int(cur["cache_read_tokens"]) + tok["cache_read"]
+                        cur["cache_creation_tokens"] = int(cur["cache_creation_tokens"]) + tok["cache_write"]
+                        cur["output_tokens"] = int(cur["output_tokens"]) + tok["output"] + tok["reasoning"]
+                    if isinstance(m_info.get("cost"), (int, float)) and not isinstance(m_info.get("cost"), bool):
+                        prev = float(cur["turn_cost_usd"] or 0.0)
+                        cur["turn_cost_usd"] = round(prev + float(m_info["cost"]), 6)
+                    for pt in m["parts"]:
+                        if not isinstance(pt, dict):
+                            continue
+                        pt_t = str(pt.get("type") or "").strip().lower()
+                        if pt_t == "text" and pt.get("text") and not OC.is_redacted_text(pt.get("text")):
+                            asst.append(str(pt["text"]))
+                        elif pt_t == "tool":
+                            note_oc_tool(str(pt.get("tool") or pt.get("name") or "tool"), pt.get("state") if isinstance(pt.get("state"), dict) else {})
+                        elif pt_t == "step-finish":
+                            if pt.get("reason"):
+                                cur["stop_reason"] = str(pt["reason"])
+                                if str(pt["reason"]).strip().lower() in ("refusal", "content-filter", "content_filter"):
+                                    cur["native_refusal"] = True
+                                    cur["classifier_stop"] = True
+                                    cur["safety_stops"] = int(cur["safety_stops"]) + 1
+                            if not used_info_tok:
+                                sf_tok = OC.extract_tokens(pt.get("tokens"))
+                                cur["input_tokens"] = int(cur["input_tokens"]) + sf_tok["input"]
+                                cur["cache_read_tokens"] = int(cur["cache_read_tokens"]) + sf_tok["cache_read"]
+                                cur["cache_creation_tokens"] = int(cur["cache_creation_tokens"]) + sf_tok["cache_write"]
+                                cur["output_tokens"] = int(cur["output_tokens"]) + sf_tok["output"] + sf_tok["reasoning"]
+                continue
+
+            mtype = str(m.get("type") or m.get("role") or "").strip().lower()
+            if mtype == "model-switched":
+                new_m = OC.format_model_ref(m.get("model"))
+                if new_m and not requested_model:
+                    eff_req_default = new_m
+                    if not saw:
+                        cur["requested_model"] = new_m
+                continue
+            if mtype == "user":
+                if saw or asst or cur["tool_events"]:
+                    flush()
+                continue
+            if mtype == "idle":
+                flush()
+                continue
+            if mtype == "shell":
+                cmd = "" if OC.is_redacted_text(m.get("command")) else str(m.get("command") or "")
+                out_s, _ = OC.extract_tool_content_text(m.get("output"))
+                ec = OC.extract_exit_code(m, {}, out_s)
+                sh_st = str(m.get("status") or "").strip().lower()
+                failed = sh_st in ("timeout", "killed") or (ec is not None and ec != 0)
+                ev_t = _tool_event("shell", command=cmd, exit_code=ec)
+                ev_t["is_error"] = failed
+                _note_tool(cur, ev_t)
+                if not failed and sh_st == "exited":
+                    cur["last_tool_failed"] = False
+                saw = True
+                continue
+            if mtype == "assistant":
+                saw = True
+                native = m.get("native") if isinstance(m.get("native"), dict) and not OC.is_redacted_mapping(m.get("native")) else {}
+                mdl = OC.format_model_ref(
+                    m.get("served_model") or native.get("model") or m.get("model"),
+                    str(m.get("providerID") or ""),
+                )
+                if mdl:
+                    served.add(mdl)
+                sr = m.get("rawFinish") or m.get("finish") or m.get("stop_reason")
+                if sr:
+                    cur["stop_reason"] = str(sr)
+                if OC.has_opencode_refusal(m):
+                    cur["native_refusal"] = True
+                    cur["classifier_stop"] = True
+                    cur["safety_stops"] = int(cur["safety_stops"]) + 1
+                tok = OC.extract_tokens(m.get("tokens") if "tokens" in m else m.get("usage"))
+                cur["input_tokens"] = int(cur["input_tokens"]) + tok["input"]
+                cur["cache_read_tokens"] = int(cur["cache_read_tokens"]) + tok["cache_read"]
+                cur["cache_creation_tokens"] = int(cur["cache_creation_tokens"]) + tok["cache_write"]
+                cur["output_tokens"] = int(cur["output_tokens"]) + tok["output"] + tok["reasoning"]
+                if isinstance(m.get("cost"), (int, float)) and not isinstance(m.get("cost"), bool):
+                    prev = float(cur["turn_cost_usd"] or 0.0)
+                    cur["turn_cost_usd"] = round(prev + float(m["cost"]), 6)
+                content = m.get("content")
+                if isinstance(content, list):
+                    for blk in content:
+                        if not isinstance(blk, dict):
+                            continue
+                        bt = str(blk.get("type") or "").strip().lower()
+                        if bt in ("text", "output_text") and blk.get("text") and not OC.is_redacted_text(blk.get("text")):
+                            asst.append(str(blk["text"]))
+                        elif bt == "tool":
+                            note_oc_tool(str(blk.get("name") or blk.get("tool") or "tool"), blk.get("state") if isinstance(blk.get("state"), dict) else {})
+                elif isinstance(content, str) and content.strip() and not OC.is_redacted_text(content):
+                    asst.append(content)
+        flush()
+    return turns
+
+
 def parse_message_transcript(text: str, requested_model: str = "") -> list[dict[str, Any]]:
     """Parse Cline/Roo task JSON, or a generic role/content JSON or JSONL transcript.
 
@@ -601,7 +800,9 @@ _ENGINE_NOTES: dict[str, list[str]] = {
         "Transcript import. Live hooks are .cursor/hooks.json. Shell exit codes are not in Cursor's afterShellExecution payload.",
     ],
     "opencode": [
-        "JSON/JSONL message import. OpenCode's on-disk store is not a stable public schema; pass an exported session.",
+        "Native OpenCode v2 (SessionTransfer.Data) and v1 (opencode export) JSON/JSONL parser.",
+        "Tool outcomes come from state.status, shell exit codes from state.metadata.exit / shell.exit, and tokens/cost from assistant step telemetry.",
+        "OpenCode's internal SQLite store is not parsed; export locally with `opencode session export <id> > session.json`. Avoid `--sanitize` for local audits because it redacts prompts, file diffs, and shell metadata.",
     ],
     "copilot": [
         "JSON/JSONL message import. Copilot CLI session files are not a documented stable schema; pass an export.",
@@ -624,6 +825,8 @@ def parse_engine_session(engine: str, text: str, requested_model: str = "") -> l
         return parse_omp_jsonl(text, requested_model=requested_model)
     if eng == "codex":
         return parse_codex_jsonl(text, requested_model=requested_model)
+    if eng == "opencode":
+        return parse_opencode_export(text, requested_model=requested_model)
     if eng == "aider":
         return parse_aider_history(text, requested_model=requested_model)
     if eng == "git":

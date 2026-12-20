@@ -245,13 +245,12 @@ A published pack at `fork-features/<name>/` with `results.json`, `verify.py`, an
 
 ## 4. Contributor Parser Guide (Adding New Coding-Agent Harnesses)
 
-NERFAudit currently ships symmetric parsers for **Claude Code, OpenAI Codex, Google Gemini / Antigravity, Pi, Hermes, Grok Build CLI, and Grok Bot**. Pull requests adding local transcript parsers for additional harnesses are warmly welcome:
+NERFAudit currently ships symmetric parsers for **Claude Code, OpenAI Codex, Google Gemini / Antigravity, Pi, Hermes, Grok Build CLI, Grok Bot, and OpenCode (v2/v1 session exports)**. Pull requests adding local transcript parsers for additional harnesses are warmly welcome:
 
 - **Cursor** (local Composer / Agent SQLite & workspace state logs)
 - **Cline** (`tasks/*/api_conversation_history.json` & `ui_messages.json`)
 - **Windsurf / Cascade** (local session logs)
 - **Aider** (`.aider.chat.history.md` + analytics JSONL)
-- **OpenCode** (local session SQLite / JSONL stores)
 - **GitHub Copilot Coding Agent** (exported session / PR timeline JSON logs)
 
 ### Required Parser Contract (`nerf_audit/audit.py`)

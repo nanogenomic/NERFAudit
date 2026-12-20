@@ -95,7 +95,7 @@ def estimate_turn_usd(
     tok_out: int = 0,
 ) -> float:
     """Compute API-equivalent USD for a single turn."""
-    eff_client = client or infer_client_from_model(model)
+    eff_client = infer_client_from_model(model) if (not client or client == "opencode") else client
     m_low = (model or "").lower()
     if eff_client in _LOCAL_CLIENTS and not any(k in m_low for k in ("claude", "fable", "opus", "sonnet", "haiku", "gpt-")):
         return 0.0

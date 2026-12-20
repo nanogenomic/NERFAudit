@@ -24,6 +24,7 @@ GRADER_FILES: frozenset[str] = frozenset({
     "covert_detectors.py",
     "frustration.py",
     "codex_events.py",
+    "opencode_events.py",
     "workflow.py",
     "workflow_events.py",
     "indices.py",

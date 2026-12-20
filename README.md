@@ -6,7 +6,7 @@
 
 **Website & Live Community Observatory:** **[nerfaudit.com](https://nerfaudit.com)** · **One-line CLI install:** `curl -fsSL https://nerfaudit.com/install.sh | bash`
 
-**Audit your own Claude Code, OpenAI Codex, Google Gemini / Antigravity, Grok Build, DeepSeek, and local open-weights (Pi & Hermes) transcripts and Git repositories for silent model downgrades, weakened tests, stubbed or unwired code, zeroed tensors, fake completion claims, and wasted compute.**
+**Audit your own Claude Code, OpenAI Codex, Google Gemini / Antigravity, OpenCode, Grok Build, DeepSeek, and local open-weights (Pi & Hermes) transcripts and Git repositories for silent model downgrades, weakened tests, stubbed or unwired code, zeroed tensors, fake completion claims, and wasted compute.**
 
 ![NERFAudit Executive Indices Scorecard](evidence/figures/fig1_hero_indices_scorecard.png)
 
@@ -60,13 +60,14 @@ nerf-audit audit \
   --hermes ~/.hermes \
   --grok ~/.grok/sessions \
   --grok-bot /path/to/grok_bot_exports \
+  --opencode /path/to/opencode_exports \
   --out ./my_nerfaudit_out
 
 # Render your own dark-mode scorecard + monthly trajectory charts (accepts an output directory or a .png file path)
 nerf-audit plot --audit-dir ./my_nerfaudit_out --out ./my_charts/
 ```
 
-Outputs `summary.json` (including `by_thread_role` main-thread vs. subagent stratification and `redirect_and_refusal_billing` cost-delta & cache-write telemetry), `monthly_usage_normalized.csv`, `turns.jsonl.gz`, an account-separated Codex `credits.balance` drawdown ledger, and shareable 300-DPI PNG/SVG charts. *(Pass any subset of flags; `--hermes` accepts either a Hermes root directory or a direct `.db` file, `--agy` also accepts `~/.gemini/antigravity-cli/brain`, and `--grok-bot` accepts exported Grok Bot JSON/JSONL transcripts or local Grok Bot Desktop persistence caches with an automatic warning when tool calls are absent.)*
+Outputs `summary.json` (including `by_thread_role` main-thread vs. subagent stratification, `redirect_and_refusal_billing` cost-delta & cache-write telemetry, and `telemetry_coverage` missing-signal disclosure), `monthly_usage_normalized.csv`, `turns.jsonl.gz`, an account-separated Codex `credits.balance` drawdown ledger, and shareable 300-DPI PNG/SVG charts. *(Pass any subset of flags; `--hermes` accepts either a Hermes root directory or a direct `.db` file, `--agy` also accepts `~/.gemini/antigravity-cli/brain`, `--grok-bot` accepts exported Grok Bot JSON/JSONL transcripts or local Grok Bot Desktop persistence caches with an automatic warning when tool calls are absent, and `--opencode` accepts OpenCode v2 `opencode session export` or v1 `opencode export` JSON/JSONL files/directories with explicit missing/redacted signal disclosure — see [`docs/OPENCODE_AUDIT.md`](docs/OPENCODE_AUDIT.md).)*
 
 ### 3. Audit Any Git Repository (History + Live `HEAD`, Zero Transcripts Required)
 
@@ -203,7 +204,8 @@ nerf-audit export-telemetry --audit-dir ./my_nerfaudit_out --out ./my_team_run.j
 - **Per-Model Pattern Casebook (`59` Blind-Verified Cases Across `18` Model Generations · `66.1%` Non-ML/QA):** [`evidence/CASEBOOK_PATTERNS.md`](evidence/CASEBOOK_PATTERNS.md) & [`evidence/sanitized_casebook.json`](evidence/sanitized_casebook.json) — multiple independent cases per model proving systematic cross-domain behavior rather than isolated tensor/ML misunderstandings
 - **Methodology FAQ & Critique Responses (Token Normalization, `n=39`/Limited Arms, Grok `|| true` & Friction Breakdown, Main-Thread vs. Subagent Redirects, Zero-Refusal Sabotage Ranking):** [`docs/METHODOLOGY_FAQ.md`](docs/METHODOLOGY_FAQ.md)
 - **Full 6-Layer Guardrail & Runtime Probe Spec:** [`docs/REALTIME_GUARDRAILS_SPEC.md`](docs/REALTIME_GUARDRAILS_SPEC.md) (AST edit gate, `.nerfaudit-rules.json` schema, tool-ledger stop gate, live redirect & refusal cost-delta accounting, main-thread vs. subagent stratification, mutation-kill, `sys.settrace` changed-line coverage, and optimizer-agnostic parameter liveness)
-- **Community Observatory & New Harness Parser Guide:** [`docs/COMMUNITY_OBSERVATORY.md`](docs/COMMUNITY_OBSERVATORY.md) (Cursor, Cline, Windsurf, Aider, OpenCode, GitHub Copilot)
+- **Community Observatory & New Harness Parser Guide:** [`docs/COMMUNITY_OBSERVATORY.md`](docs/COMMUNITY_OBSERVATORY.md) (Cursor, Cline, Windsurf, Aider, GitHub Copilot)
+- **OpenCode v2/v1 Local Audit & Telemetry Coverage Guide:** [`docs/OPENCODE_AUDIT.md`](docs/OPENCODE_AUDIT.md) (100% local-only workflow, v2 `SessionTransfer.Data` + v1 export formats, `--sanitize` redaction warnings, and signal availability matrix)
 - **Engine hook installers (live vs import):** [`docs/ENGINE_HOOKS.md`](docs/ENGINE_HOOKS.md)
 - **Portable Real-Time Guardrail Skill:** [`skills/nerf-audit-guard/SKILL.md`](skills/nerf-audit-guard/SKILL.md)
 

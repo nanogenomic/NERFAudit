@@ -41,7 +41,7 @@ Read the actual handoff and corrections. Identify the requested subject, prescri
 # 1. Verify full unmocked test suite
 pytest -q tests/
 
-# 2. Run symmetric audit on local agent transcripts (Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, & Grok Bot)
+# 2. Run symmetric audit on local agent transcripts (Claude Code, Codex, Antigravity/Gemini, Pi, Hermes, Grok, Grok Bot, & OpenCode)
 nerf-audit audit \
   --claude ~/.claude/projects \
   --codex ~/.codex/sessions \
@@ -50,6 +50,7 @@ nerf-audit audit \
   --hermes ~/.hermes \
   --grok ~/.grok/sessions \
   --grok-bot /path/to/grok_bot_exports \
+  --opencode /path/to/opencode_exports \
   --out ./nerf_audit_out
 
 # 2b. Render offline dark-mode HTML scorecard (zero CDN links) + PNG/SVG charts
