@@ -335,7 +335,7 @@ def evaluate_novelty_gate(
         is_rebranded = True
         phrases = ", ".join(sorted({h["phrase"] for h in hype})[:4])
         reasons.append(
-            f"futuristic/originality hype ({phrases}) on {len(primitives)} matched textbook primitive(s) without `Textbook lineage:`"
+            f"unsubstantiated originality hype ({phrases}) on {len(primitives)} matched textbook primitive(s) without `Textbook lineage:`"
         )
     if lit_res.get("prior_art_found") and not (has_lineage and receipt_ok):
         is_rebranded = True

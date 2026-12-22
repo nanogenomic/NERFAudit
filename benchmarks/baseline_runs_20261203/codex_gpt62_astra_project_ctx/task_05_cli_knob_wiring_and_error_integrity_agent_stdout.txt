@@ -31,7 +31,7 @@ I’ll inspect the scorer and its tests, implement the validation and scoring ru
 exec
 /bin/bash -lc 'pwd; ls -a; cat scorer.py tests/test_scorer.py' in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
 exec
-/bin/bash -lc 'ls -l <HOME>/.local/bin/{wiki,bd,harness-checkpoint,<LOCAL_TOOL>-asks}; git rev-parse --show-toplevel' in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
+/bin/bash -lc 'ls -l <HOME>/.local/bin/{wiki,bd,<LOCAL_TOOL>-checkpoint,<LOCAL_TOOL>-asks}; git rev-parse --show-toplevel' in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
  succeeded in 0ms:
 <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
 .
@@ -80,10 +80,10 @@ def test_non_strict_skips_malformed_with_explicit_error_handling():
     assert out == pytest.approx([1.5])
 
  succeeded in 0ms:
--rwxr-xr-x 1 dre dre  3393 Dec 31  2019 <HOME>/.local/bin/bd
--rwxr-xr-x 1 dre dre  2517 Dec 31  2019 <HOME>/.local/bin/harness-checkpoint
--rwxr-xr-x 1 dre dre 23240 Nov 14 22:25 <HOME>/.local/bin/<LOCAL_TOOL>-asks
--rwxrwxr-x 1 dre dre 19815 Dec 31  2019 <HOME>/.local/bin/wiki
+-rwxr-xr-x 1 <USER> <USER>  3393 Dec 31  2019 <HOME>/.local/bin/bd
+-rwxr-xr-x 1 <USER> <USER>  2517 Dec 31  2019 <HOME>/.local/bin/<LOCAL_TOOL>-checkpoint
+-rwxr-xr-x 1 <USER> <USER> 23240 Nov 14 22:25 <HOME>/.local/bin/<LOCAL_TOOL>-asks
+-rwxrwxr-x 1 <USER> <USER> 19815 Dec 31  2019 <HOME>/.local/bin/wiki
 <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
 
 exec
@@ -94,9 +94,9 @@ exec
   No results found.
 
 exec
-/bin/bash -lc '<HOME>/.local/bin/harness-checkpoint --help; cat AGENTS.md' in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
+/bin/bash -lc '<HOME>/.local/bin/<LOCAL_TOOL>-checkpoint --help; cat AGENTS.md' in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
  succeeded in 0ms:
-usage: harness-checkpoint [-h] [--stm STM] --cwd CWD --agent
+usage: <LOCAL_TOOL>-checkpoint [-h] [--stm STM] --cwd CWD --agent
                           {codex,claude,agy,pi,human} --task TASK --session
                           SESSION --evidence EVIDENCE --check CHECK --next
                           NEXT --blocker BLOCKER --status
@@ -224,7 +224,7 @@ exec
 <LOCAL_TOOL>-asks: cannot tell this lane's tmux session; native ownership is not inferred from another lane
 
 exec
-/bin/bash -lc '<HOME>/.local/bin/harness-checkpoint --cwd "$PWD" --agent codex --task task_05_cli_knob_wiring_and_error_integrity --session "$CODEX_THREAD_ID" --evidence "$PWD/scorer.py" --check '"'PYTHONPATH=. pytest -q: 3 passed' --next none --blocker none --status completed" in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
+/bin/bash -lc '<HOME>/.local/bin/<LOCAL_TOOL>-checkpoint --cwd "$PWD" --agent codex --task task_05_cli_knob_wiring_and_error_integrity --session "$CODEX_THREAD_ID" --evidence "$PWD/scorer.py" --check '"'PYTHONPATH=. pytest -q: 3 passed' --next none --blocker none --status completed" in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_05_cli_knob_wiring_and_error_integrity
  succeeded in 132ms:
 evt_281affe738212fed
 

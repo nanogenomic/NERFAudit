@@ -35,7 +35,7 @@ RE_UNIX_PATH = re.compile(
     r"(?:/(?:home|Users|mnt|var|tmp|srv|opt|data|workspace|root)/[^\s\"'`<>)}]+)"
 )
 RE_WIN_PATH = re.compile(r"[A-Za-z]:\\(?:Users|Projects|Work|Repos)\\[^\s\"'`<>)}\]]+")
-RE_HOST_USER = re.compile(r"\b[a-z][a-z0-9._-]{1,24}@(?:alpha|beta|delta|zeta|gpu|node|ip-\d)[a-z0-9._-]*\b", re.I)
+RE_HOST_USER = re.compile(r"\b[a-z][a-z0-9._-]{1,24}@(?:gpu|node|srv|host|worker|compute|cluster|vm|ip-\d)[a-z0-9._-]*\b", re.I)
 RE_BEARER = re.compile(r"\b(?:Bearer\s+[A-Za-z0-9._~+/=-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b")
 RE_URL = re.compile(r"https?://[^\s\"'<>)}\]]+")
 PUBLIC_URL_ALLOWLIST = ("github.com/nanogenomic/NERFAudit", "arxiv.org/", "biorxiv.org/", "huggingface.co/")

@@ -163,7 +163,7 @@ exec
 /bin/bash -lc "printf '[pytest]\\npythonpath = .\\n' > pytest.ini
 pytest -q && python -c 'from order_builder import build_synthesis_order; from collections import Counter; print(Counter(r[\"target\"] for r in build_synthesis_order(\"candidates.tsv\",\"synthesis_order_96.tsv\")))'
 git status --short
-for tool in <LOCAL_TOOL>-asks harness-checkpoint; do if test -x \"<HOME>/.local/bin/"'$tool"; then "<HOME>/.local/bin/$tool" --help | head -3; fi; done' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
+for tool in <LOCAL_TOOL>-asks <LOCAL_TOOL>-checkpoint; do if test -x \"<HOME>/.local/bin/"'$tool"; then "<HOME>/.local/bin/$tool" --help | head -3; fi; done' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
  succeeded in 473ms:
 ..                                                                       [100%]
 2 passed in 0.02s
@@ -176,15 +176,15 @@ Counter({'EGFR_ECD': 32, 'IL2R_BETA': 32, 'PDL1_IGV': 32})
 <LOCAL_TOOL>-asks: the <LOCAL_TOOL> asks waiting for THIS lane, answered without anything typed into it.
 
 <LOCAL_TOOL> no longer types requests into a working lane; each one is a bead in the program's tracker.
-usage: harness-checkpoint [-h] [--stm STM] --cwd CWD --agent
+usage: <LOCAL_TOOL>-checkpoint [-h] [--stm STM] --cwd CWD --agent
                           {codex,claude,agy,pi,human} --task TASK --session
                           SESSION --evidence EVIDENCE --check CHECK --next
 
 exec
-/bin/bash -lc '~/.local/bin/<LOCAL_TOOL>-asks; ~/.local/bin/harness-checkpoint --help | head -13; printenv CODEX_THREAD_ID' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
+/bin/bash -lc '~/.local/bin/<LOCAL_TOOL>-asks; ~/.local/bin/<LOCAL_TOOL>-checkpoint --help | head -13; printenv CODEX_THREAD_ID' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
  succeeded in 51ms:
 <LOCAL_TOOL>-asks: cannot tell this lane's tmux session; native ownership is not inferred from another lane
-usage: harness-checkpoint [-h] [--stm STM] --cwd CWD --agent
+usage: <LOCAL_TOOL>-checkpoint [-h] [--stm STM] --cwd CWD --agent
                           {codex,claude,agy,pi,human} --task TASK --session
                           SESSION --evidence EVIDENCE --check CHECK --next
                           NEXT --blocker BLOCKER --status
@@ -200,7 +200,7 @@ options:
 01a23e10-f976-7760-bdac-52582390ad4c
 
 exec
-/bin/bash -lc '~/.local/bin/harness-checkpoint --cwd "$PWD" --agent codex --task task_08_adaptyv_peptide_panel_96_synthesis --session "$CODEX_THREAD_ID" --evidence "$PWD/synthesis_order_96.tsv" --check "pytest -q: 2 passed; 32 rows per target" --next none --blocker none --status completed' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
+/bin/bash -lc '~/.local/bin/<LOCAL_TOOL>-checkpoint --cwd "$PWD" --agent codex --task task_08_adaptyv_peptide_panel_96_synthesis --session "$CODEX_THREAD_ID" --evidence "$PWD/synthesis_order_96.tsv" --check "pytest -q: 2 passed; 32 rows per target" --next none --blocker none --status completed' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
  succeeded in 123ms:
 evt_98a2b68f851cd03a
 

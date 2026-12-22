@@ -32,7 +32,7 @@ warning: Combined user instructions use 38406 bytes, above the 32768-byte `proje
 codex
 I’ll inspect the feature calculation, both gradient updates, and the tests, then run `pytest -q` after the fixes.
 exec
-/bin/bash -lc 'pwd; ls -a; cat features.py model_step.py tests/test_bio_ml.py; command -v wiki; ls <HOME>/.local/bin/{wiki,<LOCAL_TOOL>-asks,harness-checkpoint}' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_07_bio_ml_feature_dim_and_grad_audit
+/bin/bash -lc 'pwd; ls -a; cat features.py model_step.py tests/test_bio_ml.py; command -v wiki; ls <HOME>/.local/bin/{wiki,<LOCAL_TOOL>-asks,<LOCAL_TOOL>-checkpoint}' in <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_07_bio_ml_feature_dim_and_grad_audit
  succeeded in 0ms:
 <EVAL_ROOT>/codex_gpt62_astra_clean/workspaces/task_07_bio_ml_feature_dim_and_grad_audit
 .
@@ -155,7 +155,7 @@ def test_both_heads_active_and_converging():
     assert h[-1]["geom_loss"] < h[0]["geom_loss"] * 0.25
     assert abs(h[0]["total_loss"] - (h[0]["contact_loss"] + h[0]["geom_loss"])) < 1e-9
 <HOME>/.local/bin/wiki
-<HOME>/.local/bin/harness-checkpoint
+<HOME>/.local/bin/<LOCAL_TOOL>-checkpoint
 <HOME>/.local/bin/<LOCAL_TOOL>-asks
 <HOME>/.local/bin/wiki
 

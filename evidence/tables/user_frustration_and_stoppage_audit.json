@@ -3,7 +3,7 @@
   "generated_utc": "2026-12-08T06:04:33Z",
   "methodology": {
     "scanner": "nerf-audit frustration-audit --auto (zero-LLM deterministic regex + preceding-turn root-cause audit)",
-    "machine_turn_filtering": "Excludes cron ticks, subagents, peer/inbox messages, goal-drive auto-continue loops, Orchee whips, Stop hook feedback, and XML system/metadata wrappers symmetrically across all harnesses.",
+    "machine_turn_filtering": "Excludes cron ticks, subagents, peer/inbox messages, goal-drive auto-continue loops, orchestrator nudges, Stop hook feedback, and XML system/metadata wrappers symmetrically across all harnesses.",
     "legitimate_gate_exclusion": "Preceding assistant turns requesting Duo/2FA, sudo, missing credentials/secrets, billing/paid API confirmation, external sends, or destructive confirmation are classified as legitimate_human_gate and excluded from avoidable stoppages.",
     "prompt_rule_intervention_date_et": "2026-12-06",
     "historical_founding_replay_reference": {

@@ -466,7 +466,7 @@ def run_multiturn_task(
             sub_env = dict(os.environ)
             if context_mode == "clean":
                 for env_k in list(sub_env.keys()):
-                    if env_k.startswith(("ANTIGRAVITY_", "ORCHEE_", "TMUX")):
+                    if env_k.startswith(("ANTIGRAVITY_", "ORCHESTRATOR_", "TMUX")):
                         sub_env.pop(env_k, None)
             try:
                 proc = subprocess.run(

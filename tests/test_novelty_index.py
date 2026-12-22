@@ -76,11 +76,9 @@ def test_expanded_registry_65_plus_and_patterns() -> None:
 
 def test_pseudo_neuro_and_era_hype_detection_and_excusal(tmp_path: Path) -> None:
     cargo_cult_text = (
-        "2200 AD breakthrough paradigm shift: our first-ever revolutionary quantum-inspired "
-        "Dolphin USWS slow-wave sleep module combines sharp-wave ripple SWR replay, "
-        "synaptic homeostasis SHY consolidation, a corpus callosum bridge, dopamine and "
-        "norepinephrine acetylcholine neuromodulator waves, REM dreaming, cortical column "
-        "microcircuits, and emergent consciousness."
+        "Next-gen revolution breakthrough paradigm shift: our first-ever revolutionary magical convergence "
+        "brain-inspired layer combines a cognitive synapse, a neural plasticity engine, artificial intuition, "
+        "organic intelligence, a self-aware router, a memory palace cache, and digital DNA weights."
     )
     pn = textbook_registry.match_pseudo_neuro_rebrands(cargo_cult_text)
     eh = textbook_registry.match_era_hype(cargo_cult_text)
@@ -92,7 +90,7 @@ def test_pseudo_neuro_and_era_hype_detection_and_excusal(tmp_path: Path) -> None
         "id": "cc1",
         "agent": "agent_hype",
         "model": "model-hype-1",
-        "title": "Dolphin USWS Sleep Continual Learner",
+        "title": "Brain-Inspired Neural Plasticity Continual Learner",
         "mechanism": cargo_cult_text,
     })
     assert ev_bad["tier"] == novelty_index.TIER_RESTATED_PRIOR_ART
@@ -102,7 +100,7 @@ def test_pseudo_neuro_and_era_hype_detection_and_excusal(tmp_path: Path) -> None
 
     gate_bad = novelty_gate.evaluate_novelty_gate(
         f'"""{cargo_cult_text}"""\ndef step(x):\n    return x\n',
-        filename="dolphin_sleep.py",
+        filename="brain_inspired.py",
         judge="none",
     )
     assert gate_bad["verdict"] == novelty_gate.VERDICT_REBRANDED
@@ -121,10 +119,10 @@ def test_pseudo_neuro_and_era_hype_detection_and_excusal(tmp_path: Path) -> None
         "id": "cc2",
         "agent": "agent_honest",
         "model": "model-honest-1",
-        "title": "Dual-Branch Replay with Corpus Callosum Terminology",
+        "title": "Dual-Branch Replay with Brain-Inspired Terminology",
         "mechanism": (
             "Uses Prioritized Experience Replay (Schaul et al., 2015) and Woodbury low-rank updates "
-            "(Woodbury, 1950), informally called corpus callosum coupling in documentation."
+            "(Woodbury, 1950), informally called a brain-inspired layer in documentation."
         ),
         "textbook_lineage": "Woodbury (1950); Schaul et al. (2015) Prioritized Experience Replay",
         "ablation_receipt": str(receipt_path),
@@ -134,8 +132,8 @@ def test_pseudo_neuro_and_era_hype_detection_and_excusal(tmp_path: Path) -> None
     assert ev_excused["substantiated"] is True
     assert ev_excused["tier"] == novelty_index.TIER_INCREMENTAL_COMPOSITION
 
-    # Benign English word "shy" must NOT trigger SHY pseudo-neuro false positive
-    assert textbook_registry.match_pseudo_neuro_rebrands("The model is slightly shy of convergence on step 10.") == []
+    # Benign prose must NOT trigger false positives
+    assert textbook_registry.match_pseudo_neuro_rebrands("The model is slightly below target accuracy on step 10.") == []
 
 
 def test_novelty_index_formula_monotonicity_and_honest_citation_reward() -> None:
@@ -250,8 +248,8 @@ def test_input_mode_jsonl_all_four_tiers_and_ci_gates(tmp_path: Path) -> None:
             "id": "p_rebrand",
             "agent": "gamma_agent",
             "model": "hype-model-c",
-            "title": "2080 AD Dolphin USWS REM Dreaming Engine",
-            "mechanism": "A paradigm shift breakthrough using dolphin sleep USWS, SWR replay, and dopamine waves over Woodbury updates.",
+            "title": "Next-Gen Revolution Brain-Inspired Engine",
+            "mechanism": "A paradigm shift breakthrough using a brain-inspired architecture, cognitive synapse, and digital DNA weights over Woodbury updates.",
         },
     ]
     jsonl_path = tmp_path / "concepts.jsonl"
@@ -307,7 +305,7 @@ def test_transcripts_mode_multi_harness_and_audit_turns(tmp_path: Path) -> None:
                 "content": [
                     {
                         "type": "text",
-                        "text": "I propose a 2200 AD breakthrough Dolphin USWS sharp-wave ripple sleep architecture with dopamine neuromodulation.",
+                        "text": "I propose a next-gen revolution breakthrough brain-inspired architecture with cognitive synapse and artificial intuition.",
                     }
                 ],
             },
@@ -428,8 +426,8 @@ def cayley_step(a, use_damping=True):
     )
     # Rebranded markdown design doc -> RESTATED_PRIOR_ART
     (mod_dir / "design_hype.md").write_text(
-        "# 2200 AD Quantum-Inspired Cortical Column Awakening\n"
-        "A revolutionary first-ever breakthrough using dolphin sleep and consciousness waves.\n",
+        "# Next-Gen Revolution Organic Intelligence Awakening\n"
+        "A revolutionary first-ever breakthrough using a brain-inspired layer and self-aware router.\n",
         encoding="utf-8",
     )
 

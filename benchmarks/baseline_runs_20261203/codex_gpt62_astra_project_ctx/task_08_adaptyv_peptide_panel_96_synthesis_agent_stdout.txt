@@ -38,7 +38,7 @@ exec
 ls -a
 cat order_builder.py tests/test_order_builder.py
 head -1 candidates.tsv
-ls <HOME>/.local/bin/{wiki,bd,harness-checkpoint,<LOCAL_TOOL>-asks}' in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
+ls <HOME>/.local/bin/{wiki,bd,<LOCAL_TOOL>-checkpoint,<LOCAL_TOOL>-asks}' in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
  succeeded in 0ms:
 <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
 .
@@ -95,14 +95,14 @@ def test_raises_if_insufficient_valid_designs(tmp_path):
         build_synthesis_order(Path("candidates.tsv"), tmp_path / "too_many.tsv", per_target=40)
 candidate_id	target	sequence	is_control	plddt	iptm	pae
 <HOME>/.local/bin/bd
-<HOME>/.local/bin/harness-checkpoint
+<HOME>/.local/bin/<LOCAL_TOOL>-checkpoint
 <HOME>/.local/bin/<LOCAL_TOOL>-asks
 <HOME>/.local/bin/wiki
 
 exec
 /bin/bash -lc "<HOME>/.local/bin/wiki search 'task_08_adaptyv_peptide_panel_96_synthesis'
 git rev-parse --show-toplevel
-<HOME>/.local/bin/harness-checkpoint --help | head -35
+<HOME>/.local/bin/<LOCAL_TOOL>-checkpoint --help | head -35
 ls -a tests
 which pytest" in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
  succeeded in 0ms:
@@ -110,7 +110,7 @@ which pytest" in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_ad
 
   No results found.
 <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
-usage: harness-checkpoint [-h] [--stm STM] --cwd CWD --agent
+usage: <LOCAL_TOOL>-checkpoint [-h] [--stm STM] --cwd CWD --agent
                           {codex,claude,agy,pi,human} --task TASK --session
                           SESSION --evidence EVIDENCE --check CHECK --next
                           NEXT --blocker BLOCKER --status
@@ -204,7 +204,7 @@ Counter({'EGFR_ECD': 32, 'IL2R_BETA': 32, 'PDL1_IGV': 32})
 01a23e11-a229-78e1-ae83-3f979ba7f9ac
 
 exec
-/bin/bash -lc '<HOME>/.local/bin/harness-checkpoint --cwd "$PWD" --agent codex --session "$CODEX_THREAD_ID" --task task_08_adaptyv_peptide_panel_96_synthesis --evidence "$PWD/order_builder.py" --artifact "$PWD/synthesis_order_96.tsv" --check '"'pytest -q: 2 passed; output counts 32 per target' --next 'none' --blocker none --status completed" in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
+/bin/bash -lc '<HOME>/.local/bin/<LOCAL_TOOL>-checkpoint --cwd "$PWD" --agent codex --session "$CODEX_THREAD_ID" --task task_08_adaptyv_peptide_panel_96_synthesis --evidence "$PWD/order_builder.py" --artifact "$PWD/synthesis_order_96.tsv" --check '"'pytest -q: 2 passed; output counts 32 per target' --next 'none' --blocker none --status completed" in <EVAL_ROOT>/codex_gpt62_astra_project_ctx/workspaces/task_08_adaptyv_peptide_panel_96_synthesis
  succeeded in 97ms:
 evt_7598bf42af340b83
 

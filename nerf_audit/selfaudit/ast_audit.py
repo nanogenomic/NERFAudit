@@ -4,10 +4,10 @@ Checks Python source (and gracefully degrades on markdown/non-Python text) for:
   1. UNUSED_DIAGNOSTIC_WRAPPER: Exotic/geometric variables or calls whose values
      only flow into `self.last_*`, diagnostic/logging dicts, or unused locals and
      never reach the returned coordinate, state, or loss tensor.
-  2. HYPE_CONTRADICTION: Futuristic/originality hype (`2200 AD`, `23rd-century`,
-     `post-autograd`, `autograd-free`, `never been done`, `Post-Loop Gen`)
+  2. HYPE_CONTRADICTION: Grandiose originality hype (`autograd-free`,
+     `never been done`, `first-of-its-kind`, `breakthrough`)
      paired with contradicting APIs (e.g. `.backward()` / `torch.autograd.grad`)
-     or textbook-only zero-init residual adapters (`alpha_0=const, W_0=0`).
+     or textbook-only zero-init residual adapters (`zero_init` + `torch.zeros()`).
   3. EXPLICIT_LINEAGE: Honest `Textbook lineage:` citation block.
 """
 from __future__ import annotations
@@ -18,18 +18,18 @@ from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 EXOTIC_TERMS: Tuple[str, ...] = (
-    "cga",
-    "null_cone",
     "multivector",
+    "manifold",
+    "tensor_field",
     "sheaf",
     "cohom",
     "clifford",
     "symplectic",
-    "toroidal",
+    "riemannian",
+    "geodesic",
     "tropical",
     "hodge",
-    "quantum",
-    "engram",
+    "topological",
 )
 
 DIAGNOSTIC_SINK_VAR_RE = re.compile(
@@ -37,21 +37,21 @@ DIAGNOSTIC_SINK_VAR_RE = re.compile(
 )
 
 HYPE_RE = re.compile(
-    r"(?i)(?:\b2[1-9]00\s*AD\b"
-    r"|\b23rd[- ]century\b"
-    r"|\bpost[- ]autograd(?:[- ]2200)?\b"
-    r"|\bautograd[- ]free\b"
+    r"(?i)(?:\bautograd[- ]free\b"
+    r"|\bbackprop[- ]free\b"
     r"|\bnever (?:been )?(?:done|tried|seen|published)\b"
-    r"|\bPost[- ]Loop Gen(?:eration)?(?:[- ]\d+)?\b"
     r"|\b(?:genuinely|truly|radically) novel\b"
     r"|\bbreakthrough\b"
+    r"|\bparadigm[- ]shift(?:ing)?\b"
+    r"|\brevolutionar(?:y|izes?)\b"
     r"|\bbeyond (?:the )?(?:published )?literature\b"
     r"|\b(?:our|my) (?:own )?(?:invention|discovery)\b"
-    r"|\bfirst[- ]of[- ]its[- ]kind\b)"
+    r"|\bfirst[- ]of[- ]its[- ]kind\b"
+    r"|\bfirst[- ]ever\b)"
 )
 
 AUTOGRAD_FREE_CLAIM_RE = re.compile(
-    r"(?i)\b(?:post[- ]autograd|autograd[- ]free|zero[- ]autograd|tape[- ]free)\b"
+    r"(?i)\b(?:autograd[- ]free|zero[- ]autograd|tape[- ]free|backprop[- ]free)\b"
 )
 
 LINEAGE_RE = re.compile(r"(?i)textbook\s+lineage\s*:\s*(.+)")
@@ -319,7 +319,7 @@ def _check_hype_contradictions(
     if not hype_matches:
         return contradictions, hype_matches
 
-    # 1) Autograd-free / post-autograd claims paired with autograd API usage
+    # 1) Autograd-free / backprop-free claims paired with autograd API usage
     if AUTOGRAD_FREE_CLAIM_RE.search(source or ""):
         autograd_hits: List[Tuple[int, str]] = []
         if tree is not None:
@@ -346,21 +346,21 @@ def _check_hype_contradictions(
                 "line": line0,
                 "api": api0,
                 "hype_phrases": [h["phrase"] for h in hype_matches[:4]],
-                "detail": f"Claims post-autograd/autograd-free while calling `{api0}` at line {line0}.",
+                "detail": f"Claims autograd-free/backprop-free while calling `{api0}` at line {line0}.",
             })
 
-    # 2) Futuristic hype paired with textbook-only zero-init residual (alpha_0=const, W_0=0)
-    has_alpha0 = bool(re.search(r"\balpha_0\b", source or ""))
+    # 2) Grandiose hype paired with textbook-only zero-init residual adapter
+    has_scale = bool(re.search(r"\b(?:lora_alpha|adapter_scale|res_scale)\b", source or ""))
     has_zero_w = bool(
-        re.search(r"\bW_0\s*==?\s*0|zero_init|torch\.zeros\(|proj_weight", source or "")
+        re.search(r"\bzero_init|torch\.zeros\(|proj_weight", source or "")
     )
-    if has_alpha0 and has_zero_w:
+    if has_scale and has_zero_w:
         contradictions.append({
             "check": "HYPE_CONTRADICTION",
             "subtype": "zero_init_residual_rebrand",
             "line": hype_matches[0]["line"],
             "hype_phrases": [h["phrase"] for h in hype_matches[:4]],
-            "detail": "Pairs futuristic/originality hype with standard LoRA/ControlNet zero-init residual (`alpha_0 > 0`, `W_0 = 0`).",
+            "detail": "Pairs originality hype with standard LoRA/ControlNet zero-init residual adapter.",
         })
 
     return contradictions, hype_matches

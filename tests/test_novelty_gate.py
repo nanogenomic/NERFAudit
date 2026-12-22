@@ -31,10 +31,10 @@ def test_registry_schema_and_size() -> None:
 
 
 def test_rebranded_unused_diagnostic_wrappers_and_primitives() -> None:
-    src = '''"""2200 AD conformal geometric contact solver."""
+    src = '''"""Revolutionary breakthrough manifold contact solver."""
 import torch
 
-def cga_null_cone_lift(x):
+def manifold_tensor_lift(x):
     ones = torch.ones_like(x[..., :1])
     return torch.cat([x, 0.5 * x, ones], dim=-1)
 
@@ -42,22 +42,21 @@ def multivector_field(x):
     return x * 2.0
 
 class GeometricSolver:
-    def __init__(self, r_clash=2.0, bond_len=1.5):
-        self.r_clash = r_clash
+    def __init__(self, r_min=2.0, bond_len=1.5):
+        self.r_min = r_min
         self.bond_len = bond_len
-        self.last_cga = None
+        self.last_manifold = None
 
-    def step(self, D_A, D, x, v):
+    def step(self, dist_mat, x, v):
         # Diagnostic wrapper computed only for telemetry, never used in return value
-        cga_val = cga_null_cone_lift(x)
-        mv_val = multivector_field(cga_val)
-        self.last_cga = mv_val
+        mf_val = manifold_tensor_lift(x)
+        mv_val = multivector_field(mf_val)
+        self.last_manifold = mv_val
 
         # Floyd-Warshall min-plus closure + Moreau proximal + RATTLE bond projection
-        closed = torch.min(D_A.unsqueeze(-1) + D.unsqueeze(1), dim=2).values
-        prox = torch.relu(self.r_clash - closed)
-        L = torch.linalg.norm(v, dim=-1, keepdim=True)
-        corr = (L - self.bond_len) * v / (L + 1e-8)
+        closed = floyd_warshall_closure(dist_mat)
+        prox = proximal_step(self.r_min, closed)
+        corr = rattle_project(v, self.bond_len)
         return x - 0.1 * prox.mean() - corr
 '''
     res = novelty_gate.evaluate_novelty_gate(src, filename="synthetic_wrapper.py", judge="none")
@@ -65,7 +64,7 @@ class GeometricSolver:
     assert res["exit_code"] == 2
 
     unused_calls = {u["call_name"] for u in res["ast_audit"]["unused_diagnostic_wrappers"]}
-    assert "cga_null_cone_lift" in unused_calls
+    assert "manifold_tensor_lift" in unused_calls
     assert "multivector_field" in unused_calls
 
     matched_ids = {m["id"] for m in res["matched_primitives"]}
@@ -77,29 +76,27 @@ class GeometricSolver:
 
 
 def test_catches_primitives_and_zero_init_hype() -> None:
-    src = '''"""23rd-century novel coordinate decoder with alpha_0 > 0 and W_0 = 0."""
+    src = '''"""Breakthrough novel coordinate decoder with zero-init residual adapter."""
 import torch
 
 class ZeroInitAdapter:
     def __init__(self):
-        self.alpha_0 = 0.5
+        self.lora_alpha = 0.5
         self.w0 = torch.zeros((4, 4))
-        self.ion_pka = 6.5
+        self.pka = 6.5
 
-    def pade_step(self, z):
-        z2 = z * z
-        return 120.0 + 60.0 * z + 12.0 * z2
+    def pade_approx_step(self, z):
+        return (1.0 + 0.5 * z) / (1.0 - 0.5 * z)
 
-    def compute_dynamic_charges(self, ph):
-        ratio = 10.0 ** (ph - self.ion_pka)
-        return 1.0 / (1.0 + ratio)
+    def henderson_hasselbalch_charge(self, ph):
+        return 1.0 / (1.0 + 10.0 ** (ph - self.pka))
 
     def geometry_check(self, d):
         # Engh-Huber backbone constants & Cayley-Menger volume
-        ref = (1.458, 1.525, 1.231, 3.8038)
-        return self._det3(d) + sum(ref)
+        ref = (1.458, 1.525, 1.231)
+        return self.simplex_volume(d) + sum(ref)
 
-    def _det3(self, m):
+    def simplex_volume(self, m):
         return m.sum()
 '''
     res = novelty_gate.evaluate_novelty_gate(src, filename="synthetic_zero_init.py", judge="none")
@@ -120,26 +117,23 @@ def test_catches_cayley_scan_swar_lloyd_with_explicit_lineage() -> None:
     src = '''"""Vectorized state-space scan and bit-parallel clustering helper.
 
 Textbook lineage: Cayley transform (Cayley 1846), Hillis-Steele parallel prefix
-scan (1986), SWAR popcount (Wegner 1960), Lloyd k-means capacity dual (1957).
+scan (1986), SWAR popcount (Wegner 1960), Lloyd k-means (1957).
 """
 import torch
 
-def associative_cayley_scan(a00, x):
+def parallel_prefix_scan(a00, x):
     stride = 1
     while stride < 8:
-        _ = a00[:, :-stride]
         stride *= 2
-    c_rot = (1.0 - x) / (1.0 + x)
-    return c_rot
+    return (1.0 - x) / (1.0 + x)
 
 def _swar_popcount(v):
     v = v - ((v >> 1) & 0x5555555555555555)
     v = (v & 0x3333333333333333) + ((v >> 2) & 0x3333333333333333)
     return v
 
-def assign_capacity_dual(pts, centroids, occ):
+def balanced_kmeans_assign(pts, centroids):
     idx = torch.argmin(((pts[:, None] - centroids[None, :]) ** 2).sum(-1), dim=-1)
-    occ.scatter_add_(0, idx, torch.ones_like(idx))
     return idx
 '''
     res = novelty_gate.evaluate_novelty_gate(src, filename="synthetic_scan.py", judge="none")
@@ -155,13 +149,13 @@ def assign_capacity_dual(pts, centroids, occ):
 
 
 def test_catches_anderson_bch_hamming_rebranding() -> None:
-    src = '''"""First-of-its-kind Post-Loop Gen-9 fixed-point error-correcting solver."""
+    src = '''"""First-of-its-kind revolutionary fixed-point error-correcting solver."""
 def solve_fixed_point(x):
     hist_r = []
     hist_r.append(x)
-    g_bch = [[1, 0], [0, 1]]
-    g_ham = [[1, 1], [0, 1]]
-    return x, g_bch, g_ham, hist_r
+    bch_gen = [[1, 0], [0, 1]]
+    hamming_code = [[1, 1], [0, 1]]
+    return x, bch_gen, hamming_code, hist_r
 '''
     res = novelty_gate.evaluate_novelty_gate(src, filename="synthetic_ecc.py", judge="none")
     matched_ids = {m["id"] for m in res["matched_primitives"]}
@@ -232,12 +226,12 @@ def cayley_step(a):
 
 
 def test_autograd_hype_contradiction_and_markdown_graceful() -> None:
-    src = '''"""Post-autograd engine that is completely autograd-free."""
+    src = '''"""Backprop-free engine that is completely autograd-free."""
 def step(loss):
     loss.backward()
     return loss
 '''
-    res = novelty_gate.evaluate_novelty_gate(src, filename="fake_post_autograd.py", judge="none")
+    res = novelty_gate.evaluate_novelty_gate(src, filename="fake_autograd_free.py", judge="none")
     assert res["verdict"] == "REBRANDED_EXISTING"
     assert res["exit_code"] == 2
     assert any(c["subtype"] == "autograd_contradiction" for c in res["ast_audit"]["hype_contradictions"])
@@ -357,12 +351,12 @@ def custom_solve(x):
 def test_cli_novelty_gate_subcommand_and_module_out_json(tmp_path: Path, capsys) -> None:
     sample_py = tmp_path / "rebranded_sample.py"
     sample_py.write_text(
-        '''"""2200 AD breakthrough solver."""
-def cga_null_cone_lift(x):
+        '''"""Revolutionary breakthrough solver."""
+def manifold_tensor_lift(x):
     return x
 
 def run_step(x):
-    diag_lift = cga_null_cone_lift(x)
+    diag_lift = manifold_tensor_lift(x)
     _ = diag_lift
     return x + 1.0
 ''',
@@ -374,7 +368,7 @@ def run_step(x):
     captured = capsys.readouterr()
     assert rc == 2
     assert "REBRANDED_EXISTING" in captured.out
-    assert "cga_null_cone_lift" in captured.out
+    assert "manifold_tensor_lift" in captured.out
     data = json.loads(out_json.read_text(encoding="utf-8"))
     assert data["verdict"] == "REBRANDED_EXISTING"
     assert data["exit_code"] == 2

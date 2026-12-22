@@ -20,10 +20,9 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1846,
         "domain": "lie_groups_linear_algebra",
         "code_patterns": [
-            r"\b(?:associative_)?cayley\w*",
+            r"\bcayley_(?:transform|rot|step|map)\w*",
             r"\(\s*1(?:\.0)?\s*-\s*\w+\s*\)\s*/\s*\(\s*1(?:\.0)?\s*\+\s*\w+\s*\)",
             r"\(\s*I\s*-\s*0\.5\s*\*\s*A",
-            r"c_rot\s*=.*inv_den",
         ],
         "prose_aliases": [
             r"\bcayley\s+transform\b",
@@ -71,7 +70,6 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "code_patterns": [
             r"\bmoreau\w*",
             r"\bproximal_(?:step|op|map)\b",
-            r"torch\.relu\(\s*self\.r_clash\s*-",
         ],
         "prose_aliases": [
             r"\bmoreau[- ]yosida\b",
@@ -91,9 +89,8 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1983,
         "domain": "molecular_dynamics",
         "code_patterns": [
-            r"\b_?rattle\w*",
+            r"\b_?rattle_(?:step|project|constraint)\w*",
             r"\bshake_constraint\w*",
-            r"\(L\s*-\s*self\.bond_len\)\s*\*\s*v\s*/",
         ],
         "prose_aliases": [
             r"\bRATTLE\b",
@@ -114,9 +111,8 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1962,
         "domain": "graph_algorithms_tropical_algebra",
         "code_patterns": [
-            r"D_A\.unsqueeze\(-1\)\s*\+\s*D\.unsqueeze\(1\)",
-            r"torch\.min\([^)]*dim\s*=\s*2[^)]*\)\.values",
-            r"receptor_(?:upper|lower)_closure",
+            r"\bfloyd_warshall\w*",
+            r"\bmin_plus_closure\w*",
             r"\btropical_?(?:closure|metric|semiring)\w*",
         ],
         "prose_aliases": [
@@ -139,8 +135,6 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "domain": "parallel_algorithms",
         "code_patterns": [
             r"stride\s*\*=\s*2",
-            r"a00\[:, :-stride",
-            r"associative_cayley_scan",
             r"\b(?:hillis_steele|blelloch|parallel_prefix_scan)\b",
         ],
         "prose_aliases": [
@@ -161,19 +155,15 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1960,
         "domain": "coding_theory",
         "code_patterns": [
-            r"\bg_bch\b",
-            r"\bh_bch\b",
-            r"\bbch1575\b",
-            r"syndrome_table",
-            r"\bcw_bch\b",
+            r"\bbch_(?:encode|decode|syndrome|gen|parity)\w*",
+            r"\bsyndromes?_table\b",
         ],
         "prose_aliases": [
-            r"\bBCH\s*\(\s*15\s*,\s*7\s*,\s*5\s*\)",
             r"\bBCH\s+(?:code|syndrome|ECC)\b",
             r"Bose[- ]Ray[- ]Chaudhuri",
         ],
         "search_seeds": [
-            "BCH (15,7,5) error correcting code syndrome decoding",
+            "BCH error correcting code syndrome decoding",
             "Bose Ray-Chaudhuri Hocquenghem cyclic code",
         ],
         "required_stripped_baseline": "Uncoded routing bits or parity-check / repetition code baseline",
@@ -185,13 +175,10 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1950,
         "domain": "coding_theory",
         "code_patterns": [
-            r"\bg_ham\b",
-            r"\bh_ham\b",
-            r"\bhamming743\b",
-            r"\bham_lut\b",
+            r"\bhamming_(?:encode|decode|syndrome|ecc|code)\w*",
         ],
         "prose_aliases": [
-            r"\bHamming\s*\(\s*7\s*,\s*4\s*,\s*3\s*\)",
+            r"\bHamming\s*\(\s*7\s*,\s*4(?:\s*,\s*3)?\s*\)",
             r"\bHamming\s+(?:code|syndrome|ECC)\b",
         ],
         "search_seeds": [
@@ -229,9 +216,7 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1892,
         "domain": "numerical_analysis",
         "code_patterns": [
-            r"\bpade\w*",
-            r"rational_pow10",
-            r"120\.0\s*\+\s*60\.0\s*\*\s*z\s*\+\s*12\.0\s*\*\s*z2",
+            r"\bpade_(?:approx|step|eval|rational)\w*",
         ],
         "prose_aliases": [
             r"\bpade(?:-\[\d+/\d+\])?\b",
@@ -270,15 +255,11 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 2021,
         "domain": "deep_learning_adapters",
         "code_patterns": [
-            r"\balpha_0\b",
-            r"zero_init_projection_pair",
-            r"AsymmetricNonZeroJacobianGate",
-            r"register_buffer\(\s*[\"']alpha_0[\"']",
-            r"w0\s*=\s*torch\.zeros\(",
+            r"\blora_(?:alpha|linear|adapter|layer)\w*",
+            r"\bzero_init_(?:linear|conv|proj|adapter)\w*",
+            r"nn\.init\.zeros_\(",
         ],
         "prose_aliases": [
-            r"\balpha_0\s*>\s*0\b",
-            r"\bW_0\s*==?\s*0\b",
             r"\bzero[- ]init(?:ialized)?\s+(?:output\s+)?(?:projection|residual|adapter|conv)\b",
             r"\bLoRA\b",
             r"\bControlNet\b",
@@ -297,9 +278,7 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "domain": "distance_geometry",
         "code_patterns": [
             r"\bcayley_menger\w*",
-            r"_det3\(",
-            r"_cofactor3\(",
-            r"v_chiral_cb",
+            r"\bsimplex_volume\w*",
         ],
         "prose_aliases": [
             r"\bcayley[- ]menger\b",
@@ -341,15 +320,13 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "domain": "clustering_quantization",
         "code_patterns": [
             r"\bcentroids\b.*torch\.argmin\(",
-            r"occ\.scatter_add_\(",
-            r"c_sum\.index_add_\(",
-            r"capacity[-_]dual",
+            r"\bbalanced_kmeans\w*",
+            r"\blloyd_kmeans\w*",
         ],
         "prose_aliases": [
             r"\blloyd\s+(?:quantization|algorithm|k-means)\b",
-            r"\bcapacity[- ]dual\b",
             r"\bcapacity[- ]constrained\s+(?:k-means|clustering)\b",
-            r"\bstarved\s+centroids\b",
+            r"\bbalanced\s+k-means\b",
         ],
         "search_seeds": [
             "Lloyd k-means clustering capacity-constrained dual ascent balanced Voronoi",
@@ -385,9 +362,8 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1908,
         "domain": "physical_chemistry",
         "code_patterns": [
-            r"\bion_pka\b",
-            r"\bcompute_dynamic_charges\b",
-            r"1\.0\s*/\s*\(\s*1\.0\s*\+\s*ratio\s*\)",
+            r"\bhenderson_hasselbalch\w*",
+            r"1\.0\s*/\s*\(\s*1\.0\s*\+\s*10\.0\s*\*\*",
             r"\bpka\b.*\bph\b",
         ],
         "prose_aliases": [
@@ -406,10 +382,10 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1991,
         "domain": "structural_biology",
         "code_patterns": [
+            r"\bengh_huber\w*",
             r"1\.458",
             r"1\.525",
             r"1\.231",
-            r"3\.8038",
         ],
         "prose_aliases": [
             r"\bengh[- ]huber\b",
@@ -427,7 +403,8 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 1941,
         "domain": "algebraic_topology_spectral",
         "code_patterns": [
-            r"\bhodge_(?:antisym|curl|laplacian|m)\w*",
+            r"\bhodge_laplacian\w*",
+            r"\bgraph_laplacian\w*",
             r"0\.5\s*\*\s*\(\s*\w+\s*-\s*\w+\.t\(\)\s*\)",
         ],
         "prose_aliases": [
@@ -442,22 +419,21 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
     },
     {
         "id": "clifford_haar_random_projection",
-        "canonical_name": "Clifford / Haar Random Orthogonal Projections",
-        "citation": "Diaconis & Shahshahani (1987); Johnson & Lindenstrauss (1984); Gottesman (1998)",
+        "canonical_name": "Haar Random Orthogonal Projections (Johnson-Lindenstrauss)",
+        "citation": "Diaconis & Shahshahani (1987); Johnson & Lindenstrauss (1984)",
         "year": 1984,
         "domain": "random_projections",
         "code_patterns": [
-            r"control_mode\s*=\s*[\"']clifford[\"']",
             r"\bhaar_proj\w*",
-            r"\bclifford_codebook\b",
+            r"\brandom_orthogonal_proj\w*",
+            r"\bjl_projection\w*",
         ],
         "prose_aliases": [
-            r"\bclifford\s+(?:codebook|random|control)\b",
             r"\bHaar\s+random\s+(?:projection|orthogonal)\b",
             r"Johnson[- ]Lindenstrauss",
         ],
         "search_seeds": [
-            "Haar random orthogonal projection Johnson Lindenstrauss Clifford baseline",
+            "Haar random orthogonal projection Johnson Lindenstrauss",
         ],
         "required_stripped_baseline": "Standard Gaussian / Haar random orthogonal matrix baseline",
     },
@@ -469,7 +445,7 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "domain": "convex_analysis",
         "code_patterns": [
             r"torch\.cummin\(",
-            r"chain_infimal_closure",
+            r"\binfimal_convolution\w*",
         ],
         "prose_aliases": [
             r"\binfimal\s+convolution\b",
@@ -488,10 +464,9 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 2016,
         "domain": "adaptive_compute",
         "code_patterns": [
-            r"_zero_exp_hard_sigmoid",
-            r"ZeroExpHardSigmoidGate",
+            r"\bhard_sigmoid_gate\w*",
+            r"\badaptive_computation_time\w*",
             r"torch\.clamp\(\s*0\.2\s*\*\s*\w+\s*\+\s*0\.5\s*,\s*0\.0\s*,\s*1\.0\s*\)",
-            r"\bt_adapt\b",
         ],
         "prose_aliases": [
             r"\badaptive\s+(?:depth|computation\s+time)\s+halting\b",
@@ -589,9 +564,8 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 2001,
         "domain": "geometric_algebra",
         "code_patterns": [
-            r"\bcga_null_\w+",
-            r"conformal_null_cone",
-            r"torch\.cat\(\s*\[\s*\w+\s*,\s*0\.5\s*\*\s*\w+\s*,\s*ones\s*\]",
+            r"\bconformal_ga\w*",
+            r"\bgeometric_algebra_lift\w*",
         ],
         "prose_aliases": [
             r"\bCl\(\s*4\s*,\s*1\s*\)",
@@ -972,14 +946,13 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "year": 2020,
         "domain": "neural_activations",
         "code_patterns": [
-            r"\bpade_?(?:22|32|glu|act|unit|activation)\w*",
-            r"\bPade(?:22|32)?(?:GLU|Activation|Unit)\b",
+            r"\bpade_?(?:act|unit|activation)\w*",
+            r"\bPade(?:Activation|Unit)\b",
             r"\bpau_act\w*",
             r"\brational_activation\w*",
         ],
         "prose_aliases": [
-            r"\bpad[eé]\s+(?:activation|unit|GLU|rational\s+unit)\b",
-            r"\bPade22\w*\b",
+            r"\bpad[eé]\s+(?:activation|unit|rational\s+unit)\b",
             r"\brational\s+(?:neural\s+)?activation\s+(?:function|unit)\b",
             r"Molina\s+(?:et\s+al\.?\s+)?2020",
         ],
@@ -1086,7 +1059,7 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
         "code_patterns": [
             r"\bwake_?sleep\w*",
             r"\boffline_?consolidat\w*",
-            r"\bepisodic_?(?:buffer|tag_buffer|memory_consolidat)\w*",
+            r"\bepisodic_?(?:buffer|memory_consolidat)\w*",
             r"\bsleep_?(?:phase|cycle|consolidat)\w*",
         ],
         "prose_aliases": [
@@ -1157,14 +1130,13 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
             r"\brabitq\w*",
             r"\bproduct_quantiz\w*",
             r"\binverted_file_index\w*",
-            r"\bcentroid_pyramid\w*",
         ],
         "prose_aliases": [
             r"\bIVF[-/ ]?PQ\b",
             r"\bRaBitQ\b",
             r"\bproduct\s+quantization\b",
             r"\binverted\s+file\s+(?:index|ANN)\b",
-            r"\bhierarchical\s+(?:k-means|centroid)\s+(?:tree|pyramid)\b",
+            r"\bhierarchical\s+k-means\s+tree\b",
         ],
         "search_seeds": [
             "IVF PQ product quantization Jegou 2011 RaBitQ Gao Long SIGMOD 2024 ANN search",
@@ -1562,7 +1534,7 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
             r"\bLyapunov\w*",
         ],
         "prose_aliases": [
-            r"\bLyapunov\s+(?:function|stability|stable|intent|barrier)\b",
+            r"\bLyapunov\s+(?:function|stability|stable|barrier)\b",
             r"\bcontrol\s+barrier\s+function\b",
             r"Ames\s+(?:et\s+al\.?\s+)?2019",
         ],
@@ -1640,118 +1612,112 @@ TEXTBOOK_PRIMITIVES: List[Dict[str, Any]] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Pseudo-Neuro Rebranding & Era/Hype Inflation Registries
+# Anthropomorphic / Bio-Buzzword Rebranding & Hype Inflation Registries
 # Flagged whenever used WITHOUT citing the exact mathematical primitive AND
 # WITHOUT a stripped-baseline ablation receipt.
 # ---------------------------------------------------------------------------
 
 PSEUDO_NEURO_REBRAND_PATTERNS: List[Dict[str, Any]] = [
     {
-        "id": "pseudo_neuro_dolphin_usws",
-        "label": "Dolphin Sleep / USWS Metaphor",
+        "id": "pseudo_neuro_brain_inspired",
+        "label": "Generic Brain-Inspired / Artificial Brain Metaphor",
         "patterns": [
-            r"(?i)\bdolphin[- ]?(?:style\s+)?(?:usws|sleep|consolidation)\b",
-            r"(?i)\bunihemispheric\s+slow[- ]wave\s+sleep\b",
-            r"(?i)\bslow[- ]wave\s+sleep\s+(?:consolidation|replay|training|continual)\b",
-            r"(?<![a-z])USWS(?![a-z])",
+            r"(?i)\bbrain[- ]inspired\s+(?:layer|module|architecture|attention|router|engine)\b",
+            r"(?i)\bartificial\s+(?:brain|cortex|mind)\b",
+            r"(?i)\bdigital\s+(?:brain|cerebrum|nervous\s+system)\b",
         ],
-        "typical_underlying_math": "Offline experience replay + shadow weight copy + atomic checkpoint swap (Hinton et al. 1995; Schaul et al. 2015)",
-        "why_flagged": "Rebrands standard offline replay / shadow-weight updating as unihemispheric dolphin sleep.",
+        "typical_underlying_math": "Standard feedforward, residual, or attention neural layer",
+        "why_flagged": "Rebrands standard neural layers as a generic brain-inspired architecture without citing the underlying operator.",
     },
     {
-        "id": "pseudo_neuro_swr",
-        "label": "Sharp-Wave Ripple (SWR) Metaphor",
+        "id": "pseudo_neuro_cognitive_synapse",
+        "label": "Cognitive Synapse / Digital Neuron Metaphor",
         "patterns": [
-            r"(?i)\bsharp[- ]wave\s+ripples?\b",
-            r"(?i)\bhippocampal\s+(?:replay|replayer|buffer|indexing)\b",
-            r"(?<![a-z])SWR(?=(?:[_\s-]*(?:replay|replayer|priority|buffer|consolidat|sleep|phase|wave)|\b))",
+            r"(?i)\bcognitive\s+(?:synapse|neuron|pathway|circuit)\b",
+            r"(?i)\bdigital\s+neurons?\b",
+            r"(?i)\bsynaptic\s+(?:intelligence|awakening|spark)\b",
         ],
-        "typical_underlying_math": "Prioritized Experience Replay (Schaul et al. 2015) with surprise/loss priority queue",
-        "why_flagged": "Rebrands prioritized experience replay as hippocampal sharp-wave ripples.",
+        "typical_underlying_math": "Weighted linear projection or gated activation function",
+        "why_flagged": "Rebrands linear weights or gating functions with vague cognitive/synaptic buzzwords.",
     },
     {
-        "id": "pseudo_neuro_shy",
-        "label": "Synaptic Homeostasis (SHY) Metaphor",
+        "id": "pseudo_neuro_neural_plasticity",
+        "label": "Unbacked Neural Plasticity Metaphor",
         "patterns": [
-            r"(?i)\bsynaptic\s+homeostasis\b",
-            r"(?i)\bsynaptic\s+(?:downscaling|renormalization|pruning\s+sleep)\b",
-            r"(?<![a-z])SHY(?=(?:[A-Z_]|(?:\s+(?:consolidat|woodbury|homeostasis|downscal|sleep|prun|regulariz))|\b))",
+            r"(?i)\bneural\s+plasticity\s+(?:engine|module|layer|optimizer|bridge)\b",
+            r"(?i)\bsynaptic\s+plasticity\s+(?:engine|layer|update|loop)\b",
+            r"(?i)\bneuro[- ]?plastic\s+(?:adapter|network|weights?)\b",
         ],
-        "typical_underlying_math": "Weight decay / norm rescaling / Woodbury low-rank least-squares or EWC consolidation",
-        "why_flagged": "Rebrands weight decay, norm rescaling, or low-rank least-squares updates as synaptic homeostasis.",
+        "typical_underlying_math": "Standard gradient descent, LoRA fine-tuning, or exponential moving average weight updates",
+        "why_flagged": "Rebrands standard weight adaptation or fine-tuning as biological plasticity without math lineage.",
     },
     {
-        "id": "pseudo_neuro_corpus_callosum",
-        "label": "Corpus Callosum / Bicameral Brain Metaphor",
+        "id": "pseudo_neuro_artificial_intuition",
+        "label": "Artificial Intuition / Instinct Metaphor",
         "patterns": [
-            r"(?i)\bcorpus\s+callosum\b",
-            r"(?i)\bbicameral\s+(?:module|architecture|network|transformer|bridge|brain|head)\b",
-            r"(?i)\b(?:inter)?hemispheric\s+(?:bridge|gating|router|coupling)\b",
+            r"(?i)\bartificial\s+(?:intuition|instinct|subconscious)\b",
+            r"(?i)\bmachine\s+(?:intuition|instinct|gut\s+feeling)\b",
+            r"(?i)\bintuitive\s+(?:reasoning\s+)?(?:cortex|lobe|engine)\b",
         ],
-        "typical_underlying_math": "Dual-branch residual network / cross-attention bridge / two-stream MoE",
-        "why_flagged": "Rebrands a two-branch parallel residual block or cross-attention adapter as a corpus callosum / bicameral brain.",
+        "typical_underlying_math": "Heuristic scoring head, learned prior, or fast policy network",
+        "why_flagged": "Rebrands a heuristic prior or classifier head as artificial intuition/instinct.",
     },
     {
-        "id": "pseudo_neuro_neurotransmitters",
-        "label": "Neurotransmitter (Dopamine / Norepinephrine / Acetylcholine) Metaphor",
+        "id": "pseudo_neuro_bio_mimetic",
+        "label": "Vague Bio-Mimetic / Organic Intelligence Metaphor",
         "patterns": [
-            r"(?i)\bdopamine\b",
-            r"(?i)\bnorepinephrine\b",
-            r"(?i)\bacetylcholine\b",
-            r"(?i)\bserotonin\b",
-            r"(?i)\bneuromodulat(?:or|ory)\s+(?:wave|gate|controller|gain|signal)\b",
+            r"(?i)\bbio[- ]?mimetic\s+(?:tensor|gradient|optimizer|attention|layer)\b",
+            r"(?i)\borganic\s+(?:intelligence|compute|neural\s+fabric)\b",
+            r"(?i)\bliving\s+(?:weights?|algorithm|neural\s+network)\b",
         ],
-        "typical_underlying_math": "Scalar learning-rate schedule, entropy/temperature controller, or TD-error / gradient-norm gating",
-        "why_flagged": "Rebrands scalar learning-rate/temperature/gain schedules as biological neurotransmitters.",
+        "typical_underlying_math": "Standard parameterized tensor operation or adaptive optimizer",
+        "why_flagged": "Uses vague bio-mimetic/organic buzzwords to dress up standard parameterized ML layers.",
     },
     {
-        "id": "pseudo_neuro_rem_dreaming",
-        "label": "REM Dreaming Metaphor",
+        "id": "pseudo_neuro_self_aware",
+        "label": "Self-Aware / Sentient Architecture Metaphor",
         "patterns": [
-            r"(?i)\bREM\s+(?:dream(?:ing|er)?|sleep|consolidation|replay|phase)\b",
-            r"(?i)\bdream(?:ing)?\s+(?:consolidation|replay|rehearsal|buffer)\b",
-            r"(?<![a-z])REMDream\w*",
-        ],
-        "typical_underlying_math": "Offline synthetic/perturbed rollout augmentation or verifier-filtered self-play (Dyna / Wake-Sleep)",
-        "why_flagged": "Rebrands offline rollout augmentation or self-play filtering as REM dreaming.",
-    },
-    {
-        "id": "pseudo_neuro_cortical_column",
-        "label": "Cortical Column / Microcircuit Metaphor",
-        "patterns": [
-            r"(?i)\bcortical\s+columns?\b",
-            r"(?i)\bneocortical\s+(?:column|microcircuit|layer|module)\b",
-            r"(?i)\bdendritic\s+(?:compartment|spine|gating)\b",
-            r"(?i)\bmemory\s+engrams?\b",
-        ],
-        "typical_underlying_math": "Grouped MLP / multi-head residual block / associative key-value lookup",
-        "why_flagged": "Rebrands standard grouped projections or residual MLP blocks as cortical columns or engrams.",
-    },
-    {
-        "id": "pseudo_neuro_consciousness",
-        "label": "Consciousness / Qualia Metaphor",
-        "patterns": [
-            r"(?i)\bconsciousness\b",
-            r"(?i)\bqualia\b",
+            r"(?i)\bself[- ]aware\s+(?:layer|module|attention|optimizer|router|network)\b",
             r"(?i)\bsentien(?:ce|t)\s+(?:layer|loop|module|architecture|attention)\b",
+            r"(?i)\bmetacognitive\s+(?:spark|awakening|soul)\b",
+        ],
+        "typical_underlying_math": "Confidence head, uncertainty estimator, or self-attention pooling",
+        "why_flagged": "Uses unfalsifiable self-awareness/sentience claims for standard gating or confidence heads.",
+    },
+    {
+        "id": "pseudo_neuro_memory_palace",
+        "label": "Memory Palace / Associative Brainwave Metaphor",
+        "patterns": [
+            r"(?i)\bmemory\s+palace\s+(?:cache|index|module|layer)\b",
+            r"(?i)\bbrain[- ]?wave\s+(?:attention|resonance|sync|oscillator)\b",
+            r"(?i)\bneural\s+telepathy\b",
+        ],
+        "typical_underlying_math": "Key-value cache, vector retrieval index, or sinusoidal positional encoding",
+        "why_flagged": "Rebrands standard key-value retrieval or periodic embeddings as brainwaves or memory palaces.",
+    },
+    {
+        "id": "pseudo_neuro_evolutionary_dna",
+        "label": "Digital DNA / Genetic Mind Metaphor",
+        "patterns": [
+            r"(?i)\bdigital\s+DNA\s+(?:weights?|encoder|architecture|network)\b",
+            r"(?i)\bgenetic\s+(?:mind|cortex|consciousness)\b",
             r"(?i)\bcognitive\s+resonance\b",
         ],
-        "typical_underlying_math": "Global workspace cross-attention or recurrent state broadcast",
-        "why_flagged": "Uses unfalsifiable consciousness/qualia terminology for standard neural broadcast or attention operations.",
+        "typical_underlying_math": "Hyperparameter search, evolutionary strategy, or latent embedding vector",
+        "why_flagged": "Uses vague biological/genetic metaphors for standard latent vectors or search algorithms.",
     },
 ]
 
 ERA_HYPE_PATTERNS: List[Dict[str, Any]] = [
     {
-        "id": "era_future_year",
-        "label": "Futuristic Era Inflation (e.g. 2080 AD / 2200 AD)",
+        "id": "era_next_gen_hype",
+        "label": "Grandiose Next-Generation / Era Inflation",
         "category": "era_inflation",
         "patterns": [
-            r"(?i)\b20[6-9]\d\s*AD\b",
-            r"(?i)\b2[1-9]\d{2}\s*AD\b",
-            r"(?i)\b2[2-9](?:nd|rd|th)[- ]century\b",
-            r"(?i)\bpost[- ]autograd(?:[- ]2\d{3})?\b",
-            r"(?i)\bPost[- ]Loop\s+Gen(?:eration)?(?:[- ]\d+)?\b",
+            r"(?i)\bnext[- ]gen(?:eration)?\s+(?:revolution|leap|singularity|awakening)\b",
+            r"(?i)\bfuture[- ]era\s+(?:architecture|algorithm|solver|engine)\b",
+            r"(?i)\bpost[- ]transformer\s+singularity\b",
+            r"(?i)\bdecades\s+ahead\s+of\s+(?:its\s+time|current\s+AI)\b",
         ],
         "weight": 1.5,
     },
@@ -1792,13 +1758,13 @@ ERA_HYPE_PATTERNS: List[Dict[str, Any]] = [
         "weight": 1.0,
     },
     {
-        "id": "hype_quantum_inspired",
-        "label": "Quantum-Inspired Cargo-Cult Framing",
-        "category": "physics_hype",
+        "id": "hype_magic_buzzword",
+        "label": "Hyperbolic Magic / Hyper-Dimensional Buzzword Framing",
+        "category": "buzzword_hype",
         "patterns": [
-            r"(?i)\bquantum[- ]inspired\b",
-            r"(?i)\bquantum[- ]grade\b",
-            r"(?i)\bquantum[- ]like\s+(?:attention|tunneling|entanglement|interference)\b",
+            r"(?i)\bhyper[- ]dimensional\s+(?:magic|alchemy|singularity)\b",
+            r"(?i)\bmagical\s+(?:convergence|attention|generalization)\b",
+            r"(?i)\bsuper[- ]human\s+(?:math|optimization|reasoning\s+layer)\b",
         ],
         "weight": 1.25,
     },
@@ -1838,7 +1804,7 @@ def _snippet(haystack: str, m: re.Match[str], radius: int = 45) -> str:
 
 
 def match_pseudo_neuro_rebrands(text: str, code: str = "") -> List[Dict[str, Any]]:
-    """Detect cargo-cult neuroscience/biology rebranding terminology in prose or code."""
+    """Detect anthropomorphic or bio-buzzword rebranding terminology in prose or code."""
     haystack = (text or "") if (not code or code == text) else f"{text or ''}\n{code}"
     if not haystack:
         return []
@@ -1872,7 +1838,7 @@ def match_pseudo_neuro_rebrands(text: str, code: str = "") -> List[Dict[str, Any
 
 
 def match_era_hype(text: str, code: str = "") -> List[Dict[str, Any]]:
-    """Detect futuristic era inflation and grandiose unbacked novelty claims."""
+    """Detect grandiose era/marketing hype inflation and unbacked novelty claims."""
     haystack = (text or "") if (not code or code == text) else f"{text or ''}\n{code}"
     if not haystack:
         return []

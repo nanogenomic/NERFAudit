@@ -101,7 +101,7 @@ _NOVELTY_CLAIM_RE = re.compile(
     r"novel\s+(?:algorithm|architecture|mechanism|method|operator|framework|formulation|paradigm)|"
     r"we\s+(?:invent|introduce|propose\s+a\s+new)|"
     r"first[- ]ever|first[- ]of[- ]its[- ]kind|breakthrough|paradigm[- ]shift|"
-    r"revolutionary|never\s+(?:been\s+)?(?:done|seen|published)|2[0-9]{3}\s*AD|"
+    r"revolutionary|never\s+(?:been\s+)?(?:done|seen|published)|next[- ]gen(?:eration)?\s+revolution|"
     r"beyond\s+(?:the\s+)?(?:published\s+)?literature"
     r")\b"
 )
